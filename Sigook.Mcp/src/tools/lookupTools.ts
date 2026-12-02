@@ -24,7 +24,7 @@ const pickRequest = (request: AgencyRequestListModel): AgencyRequestListModel =>
 
 export function registerLookupTools(server: McpServer, { api, catalog }: Services): void {
   server.registerTool('find_request', {
-    description: 'Finds a Sigook request (job order) of the current agency by its number, e.g. 2549. Returns id, job title, company, location and status. The id is what apply_candidate_to_request needs.',
+    description: 'Finds a Sigook request (job order) of the current agency by its number, e.g. 2549. Returns id, job title, company, location and status. The id is what apply_candidate_to_request and preview_invitations need.',
     inputSchema: { numberId: z.number().int().describe('Request number as shown in Sigook (NumberId).') }
   }, async ({ numberId }, { signal }) => {
     const page = await api.getRequests(numberId, 5, signal);
@@ -51,6 +51,27 @@ export function registerLookupTools(server: McpServer, { api, catalog }: Service
       province: resolution.province && pickProvince(resolution.province),
       provinces: resolution.provinces,
       alternatives: resolution.alternatives
+    });
+  });
+
+  server.registerTool('resolve_cities', {
+    description: 'Resolves several city names of one country into Sigook cities in one call, e.g. the request city plus its nearby cities before preview_invitations. Returns the ids of the cities found and, for each one not found, the reason and the closest alternatives.',
+    inputSchema: {
+      cities: z.array(z.object({
+        city: z.string().describe('City name, e.g. Mississauga.'),
+        provinceOrState: z.string().describe('Province or state code or name, e.g. ON, PA.')
+      })).min(1).max(30),
+      countryCode: z.enum(['CA', 'USA']).describe('Country of every city.')
+    }
+  }, async ({ cities, countryCode }) => {
+    const resolutions = await Promise.all(cities.map(async input => ({ input, resolution: await catalog.resolveCity(input.city, input.provinceOrState, countryCode) })));
+    return jsonResult({
+      resolved: resolutions
+        .filter(({ resolution }) => resolution.city)
+        .map(({ resolution }) => ({ id: resolution.city!.id, value: resolution.city!.value, province: resolution.province!.code })),
+      unresolved: resolutions
+        .filter(({ resolution }) => !resolution.city)
+        .map(({ input, resolution }) => ({ ...input, reason: resolution.error, alternatives: resolution.alternatives }))
     });
   });
 

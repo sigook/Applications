@@ -225,10 +225,10 @@ public class WorkerServiceApplyTest
     }
 
     [Fact]
-    public async Task CandidateCityMatchIgnoresAccentsAndCasing()
+    public async Task CandidateFromAnotherCityApplies()
     {
-        SetupRequest(city: "Montreal");
-        var candidate = SetupCandidate("jane@mail.com", "25 Bay St, MONTRÉAL QC");
+        SetupRequest();
+        var candidate = SetupCandidate("jane@mail.com", "25 Hurontario St, Mississauga ON");
         var result = await Apply(4242, "jane@mail.com");
         Assert.True(result);
         _requestRepository.Verify(r => r.Create(It.Is<RequestApplicant>(e =>
@@ -236,23 +236,14 @@ public class WorkerServiceApplyTest
     }
 
     [Fact]
-    public async Task CandidateFailsWhenCityDoesNotMatch()
-    {
-        SetupRequest();
-        SetupCandidate("jane@mail.com", "25 Laurier Ave, Ottawa ON");
-        var result = await Apply(4242, "jane@mail.com");
-        Assert.False(result);
-        _requestRepository.Verify(r => r.Create(It.IsAny<RequestApplicant>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task CandidateFailsWhenRequestHasNoCity()
+    public async Task CandidateAppliesEvenWhenRequestHasNoCity()
     {
         SetupRequest(city: null);
-        SetupCandidate("jane@mail.com", "25 Bay St, Toronto ON");
+        var candidate = SetupCandidate("jane@mail.com", "25 Bay St, Toronto ON");
         var result = await Apply(4242, "jane@mail.com");
-        Assert.False(result);
-        _requestRepository.Verify(r => r.Create(It.IsAny<RequestApplicant>()), Times.Never);
+        Assert.True(result);
+        _requestRepository.Verify(r => r.Create(It.Is<RequestApplicant>(e =>
+            e.CandidateId == candidate.Id)), Times.Once);
     }
 
     [Fact]

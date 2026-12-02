@@ -82,8 +82,6 @@ public class DuplicateRequestServiceTest
             currentUserService.Object,
             Mock.Of<IRazorViewToStringRenderer>(),
             Mock.Of<IEmailService>(),
-            Mock.Of<IMessagePublisher>(),
-            Options.Create(new ServiceBusConfiguration()),
             new RequestCreateModelValidator(),
             new RequestUpdateRequirementsModelValidator(),
             new RequestAdapter(),

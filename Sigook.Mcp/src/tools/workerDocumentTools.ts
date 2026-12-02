@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { isBlank } from '../api/lookupRules.js';
-import type { WorkerDocumentSection } from '../api/sigookApi.js';
+import type { SigookApi, WorkerDocumentSection } from '../api/sigookApi.js';
 import type {
   WorkerDocumentsDetail,
   WorkerFileModel,
@@ -132,6 +132,43 @@ export function buildWorkerDocumentPayload(detail: WorkerDocumentsDetail, input:
   }
 }
 
+export function hasWorkerDocument(detail: WorkerDocumentsDetail, kind: WorkerDocumentKind, description: string | null | undefined): boolean {
+  const wanted = workerDocumentDescription(kind, description).toLowerCase();
+  const files = kind === 'certificate' ? detail.certificates ?? []
+    : kind === 'license' ? (detail.licenses ?? []).map(item => item.license)
+    : kind === 'other' ? detail.otherDocuments ?? []
+    : [];
+  return files.some(file => hasFile(file) && (file.description ?? '').trim().toLowerCase() === wanted);
+}
+
+export interface WorkerDocumentUpload extends WorkerDocumentInput {
+  filePath: string;
+  description?: string | null;
+}
+
+export type WorkerDocumentUploadResult =
+  | { success: true; fileName: string; description: string; replaced?: WorkerFileModel }
+  | { success: false; statusCode?: number; error: string };
+
+export async function uploadWorkerDocument(
+  api: SigookApi,
+  workerProfileId: string,
+  detail: WorkerDocumentsDetail,
+  upload: WorkerDocumentUpload,
+  signal?: AbortSignal
+): Promise<WorkerDocumentUploadResult> {
+  const file: WorkerFileModel = {
+    fileName: generatedFileName(workerDocumentPrefix(upload.kind), upload.filePath),
+    description: workerDocumentDescription(upload.kind, upload.description)
+  };
+  const payload = buildWorkerDocumentPayload(detail, upload, file);
+  if (!payload.ok) return { success: false, error: payload.error };
+  const result = await api.postWorkerDocumentSection(workerProfileId, payload.section, payload.model, { path: upload.filePath, fileName: file.fileName }, signal);
+  return result.success
+    ? { success: true, fileName: file.fileName, description: file.description!, replaced: payload.replaced }
+    : { success: false, statusCode: result.statusCode, error: result.error };
+}
+
 export function registerWorkerDocumentTools(server: McpServer, { api }: Services): void {
   server.registerTool('add_worker_document', {
     description: 'Uploads a document to an existing worker (not a candidate). kind picks the section: identification (2 slots, needs identificationTypeId from list_identification_types; a SIN/SSN type also fills the SIN), sin, license, certificate, other, resume. Existing documents of the worker are preserved. identification, sin and resume refuse to overwrite an existing file unless replace=true. Use find_workers to get workerProfileId.',
@@ -156,15 +193,7 @@ export function registerWorkerDocumentTools(server: McpServer, { api }: Services
     if (!detail.success) {
       return jsonResult({ success: false, statusCode: detail.statusCode, error: detail.statusCode === 404 ? `Worker ${workerProfileId} not found.` : detail.error });
     }
-    const file: WorkerFileModel = {
-      fileName: generatedFileName(workerDocumentPrefix(kind), filePath),
-      description: workerDocumentDescription(kind, input.description)
-    };
-    const payload = buildWorkerDocumentPayload(detail.value, { ...input, replace: input.replace ?? false }, file);
-    if (!payload.ok) return jsonResult({ success: false, error: payload.error });
-    const result = await api.postWorkerDocumentSection(workerProfileId, payload.section, payload.model, { path: filePath, fileName: file.fileName }, signal);
-    return jsonResult(result.success
-      ? { success: true, kind, workerProfileId, fileName: file.fileName, description: file.description, replaced: payload.replaced }
-      : { success: false, statusCode: result.statusCode, error: result.error });
+    const result = await uploadWorkerDocument(api, workerProfileId, detail.value, { ...input, replace: input.replace ?? false }, signal);
+    return jsonResult(result.success ? { ...result, kind, workerProfileId } : result);
   });
 }

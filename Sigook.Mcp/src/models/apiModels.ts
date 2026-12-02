@@ -90,6 +90,23 @@ export interface RequestApplicantModel {
   comments?: string | null;
 }
 
+export interface AgencyWorkerRequestModel {
+  id: string;
+  workerProfileId: string;
+  name: string;
+  email?: string | null;
+  workerRequestStatus: number;
+}
+
+export interface RequestApplicantDetailModel {
+  id: string;
+  candidateId?: string | null;
+  workerProfileId?: string | null;
+  name: string;
+  email?: string | null;
+  status: number;
+}
+
 export interface NoteModel {
   note: string;
 }
@@ -195,4 +212,31 @@ export interface WorkerSinModel {
   socialInsuranceExpire: boolean;
   dueDate?: string | null;
   socialInsuranceFile: WorkerFileModel;
+}
+
+export interface RequestInvitationModel {
+  cityIds: string[];
+}
+
+export interface InvitationRecipientModel {
+  id: string;
+  name: string;
+  email: string;
+  city?: string | null;
+  skills: string[];
+}
+
+export interface RequestInvitationPreviewModel {
+  requestId: string;
+  numberId: number;
+  jobTitle: string;
+  jobPosition?: string | null;
+  requestCity?: string | null;
+  requestProvince?: string | null;
+  skillTerms: string[];
+  cities: string[];
+  canBeSent: boolean;
+  warnings: string[];
+  workers: InvitationRecipientModel[];
+  candidates: InvitationRecipientModel[];
 }

@@ -609,13 +609,15 @@ public class WorkerRepository(CovenantContext context, IOptions<FilesConfigurati
         }
     }
 
-    public Task<List<WorkerContactInfoModel>> GetWorkersAvailableToInvite(Guid agencyId, Guid cityId)
+    public Task<List<WorkerContactInfoModel>> GetWorkersAvailableToInvite(Guid agencyId, IReadOnlyCollection<Guid> cityIds, IReadOnlyCollection<string> skillTerms)
     {
+        var skillMatches = Context.SkillMatchesAnyPredicate<WorkerProfileSkill>(skillTerms, s => s.Skill);
         var eligibleProfiles = Context.WorkerProfiles
             .Where(wp => !wp.Dnu)
             .Where(wp => wp.AgencyId == agencyId)
-            .Where(wp => wp.Location.CityId == cityId)
-            .Where(wp => !string.IsNullOrEmpty(wp.FirstName));
+            .Where(wp => cityIds.Contains(wp.Location.CityId))
+            .Where(wp => !string.IsNullOrEmpty(wp.FirstName))
+            .Where(wp => wp.Skills.AsQueryable().Any(skillMatches));
 
         var contactableUsers = Context.Users
             .Where(u => !string.IsNullOrEmpty(u.Email))
@@ -635,12 +637,15 @@ public class WorkerRepository(CovenantContext context, IOptions<FilesConfigurati
             .Where(x => subscribedUserIds.Contains(x.u.Id))
             .Where(x => !bookedWorkerProfileIds.Contains(x.wp.Id))
             .OrderBy(x => x.wp.NumberId)
+            .ThenBy(x => x.wp.Id)
             .Select(x => new WorkerContactInfoModel
             {
                 WorkerId = x.wp.WorkerId,
                 FirstName = x.wp.FirstName,
                 LastName = x.wp.LastName,
                 Email = x.u.Email,
+                CityId = x.wp.Location.CityId,
+                Skills = x.wp.Skills.AsQueryable().Where(skillMatches).Select(s => s.Skill).ToList(),
             })
             .ToListAsync();
     }

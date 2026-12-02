@@ -767,7 +767,7 @@ Worker portal: profile build, applications, timesheet.
 | `getJobs(filter)` | GET | `/api/worker/requests` | `WorkerRequestFilter` (params) | `PaginatedList<WorkerRequestListItem>` | Available jobs. API filter is `GetWorkerRequestsFilter` (`sortBy`: NumberId/Rate + `isDescending`, newest first by default; `numberId` exact, `jobTitle` contains); desktop sorts by the `numberId`/`workerRate` column headers and searches through the searchable `numberId`/`jobTitle` columns, touch widths through `MobileFiltersPanel` (both fields + the `WorkerRequestSortOptions` presets). No status filter: a booked worker only sees booked rows and an unbooked one only available rows |
 | `getWorkerRequest(id)` | GET | `/api/worker/requests/{id}` | — | `WorkerRequestDetail` | Includes `responsibilities`, `displayShift` and `skills` (names) |
 | `workerRequestApplySelf(requestId, model)` | POST | `/api/worker/requests/{requestId}/Apply/` | `WorkerRequestApplyModel` | `void` | Self-apply; the worker comes from the token, `email` in the body is ignored |
-| `requestApplyByEmail(numberId, email)` | POST | `/api/worker/requests/Apply` | `WorkerRequestApplyModel` | `void` | Anonymous invitation apply (`/worker-apply?n=&e=`): resolves the email to a worker of the request's agency first, then to a candidate (city-validated) |
+| `requestApplyByEmail(numberId, email)` | POST | `/api/worker/requests/Apply` | `WorkerRequestApplyModel` | `void` | Anonymous invitation apply (`/worker-apply?n=&e=`): resolves the email to a worker of the request's agency first, then to a candidate of that agency (not DNU) |
 
 ### TimeSheet
 | Function | HTTP Method | Endpoint | Request Type | Response Type | Notes |

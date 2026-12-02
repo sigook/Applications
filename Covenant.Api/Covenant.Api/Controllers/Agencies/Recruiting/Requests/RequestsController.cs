@@ -222,14 +222,15 @@ public class RequestsController(IRequestService requestService, IAgencyService a
         return Ok();
     }
 
-    /// <summary>Queues a job that sends invitations to potential workers for the specified request and notifies the recruitment team on Teams when it finishes.</summary>
+    /// <summary>Queues a job that invites the workers and candidates of the request city whose skills match its job title or job position, and notifies the recruitment team on Teams when it finishes.</summary>
+    /// <param name="invitationService">Request invitation service.</param>
     /// <param name="id">Identifier of the request.</param>
     [HttpPost("{id:guid}/SendInvitation")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> SendInvitation([FromRoute] Guid id)
+    public async Task<IActionResult> SendInvitation([FromServices] IRequestInvitationService invitationService, [FromRoute] Guid id)
     {
-        var result = await requestService.SendInvitation(id);
+        var result = await invitationService.Queue(id, []);
         if (!result) return BadRequest(ModelState.AddErrors(result.Errors));
         return Ok();
     }

@@ -88,6 +88,25 @@ public class CatalogRepository(CovenantContext context) : BaseRepository<Covenan
         return result;
     }
 
+    public Task<List<CityModel>> GetCitiesByIds(IReadOnlyCollection<Guid> cityIds) =>
+        Context.Cities
+            .AsNoTracking()
+            .Where(c => cityIds.Contains(c.Id))
+            .OrderBy(c => c.Value)
+            .Select(c => new CityModel
+            {
+                Id = c.Id,
+                Value = c.Value,
+                Code = c.Code,
+                Province = new ProvinceModel
+                {
+                    Id = c.Province.Id,
+                    Value = c.Province.Value,
+                    Code = c.Province.Code
+                }
+            })
+            .ToListAsync();
+
     public async Task<CityModel> GetCity(string name)
     {
         var city = await Context.Cities

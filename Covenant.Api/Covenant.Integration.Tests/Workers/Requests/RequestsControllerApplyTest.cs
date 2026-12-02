@@ -82,10 +82,12 @@ public class RequestsControllerApplyTest(CustomWebApplicationFactory<RequestsCon
     }
 
     [Fact]
-    public async Task ApplyFailsWhenCandidateCityDoesNotMatch()
+    public async Task ApplyAsCandidateFromAnotherCity()
     {
-        var response = await Apply(Data.CandidateRequestNumberId, "mismatch_applybyemail@mail.com");
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var response = await Apply(Data.OtherCityRequestNumberId, "othercity_applybyemail@mail.com");
+        response.EnsureSuccessStatusCode();
+        var entity = await GetContext().RequestApplicants.SingleAsync(ra => ra.RequestId == Data.OtherCityRequest.Id);
+        Assert.Equal(Data.OtherCityCandidate.Id, entity.CandidateId);
     }
 
     [Fact]
@@ -132,9 +134,9 @@ public class RequestsControllerApplyTest(CustomWebApplicationFactory<RequestsCon
             });
             context.CompanyProfiles.Add(Data.CompanyProfile);
             context.CompanyProfileJobPositionRates.Add(Data.FakeRate);
-            context.Requests.AddRange(Data.WorkerRequest, Data.CandidateRequest, Data.MontrealRequest, Data.PrecedenceRequest);
+            context.Requests.AddRange(Data.WorkerRequest, Data.CandidateRequest, Data.MontrealRequest, Data.PrecedenceRequest, Data.OtherCityRequest);
             context.WorkerProfiles.AddRange(Data.WorkerProfile, Data.UnapprovedWorkerProfile);
-            context.Candidates.AddRange(Data.MatchingCandidate, Data.AccentCandidate, Data.MismatchCandidate, Data.DnuCandidate, Data.PrecedenceCandidate);
+            context.Candidates.AddRange(Data.MatchingCandidate, Data.AccentCandidate, Data.OtherCityCandidate, Data.DnuCandidate, Data.PrecedenceCandidate);
             context.SaveChanges();
         }
     }
@@ -145,6 +147,7 @@ public class RequestsControllerApplyTest(CustomWebApplicationFactory<RequestsCon
         public const int CandidateRequestNumberId = 424243;
         public const int MontrealRequestNumberId = 424244;
         public const int PrecedenceRequestNumberId = 424245;
+        public const int OtherCityRequestNumberId = 424246;
 
         public static readonly DateTime Now = new DateTime(2019, 01, 01);
 
@@ -174,13 +177,14 @@ public class RequestsControllerApplyTest(CustomWebApplicationFactory<RequestsCon
         public static readonly Request CandidateRequest = CreateRequest(CandidateRequestNumberId, "Toronto");
         public static readonly Request MontrealRequest = CreateRequest(MontrealRequestNumberId, "Montreal");
         public static readonly Request PrecedenceRequest = CreateRequest(PrecedenceRequestNumberId, "Toronto");
+        public static readonly Request OtherCityRequest = CreateRequest(OtherCityRequestNumberId, "Toronto");
 
         public static readonly WorkerProfile WorkerProfile;
         public static readonly WorkerProfile UnapprovedWorkerProfile;
 
         public static readonly Candidate MatchingCandidate = CreateCandidate("Jane Candidate", "candidate_applybyemail@mail.com", "25 Bay St, Toronto ON");
         public static readonly Candidate AccentCandidate = CreateCandidate("Marie Candidate", "accent_applybyemail@mail.com", "25 Rue Sainte-Catherine, Montréal QC");
-        public static readonly Candidate MismatchCandidate = CreateCandidate("Paul Candidate", "mismatch_applybyemail@mail.com", "25 Laurier Ave, Ottawa ON");
+        public static readonly Candidate OtherCityCandidate = CreateCandidate("Paul Candidate", "othercity_applybyemail@mail.com", "25 Laurier Ave, Ottawa ON");
         public static readonly Candidate DnuCandidate = CreateCandidate("Dnu Candidate", "dnu_applybyemail@mail.com", "25 Bay St, Toronto ON", dnu: true);
         public static readonly Candidate PrecedenceCandidate = CreateCandidate("Worker Twin", "worker_applybyemail@mail.com", "25 Bay St, Toronto ON");
 

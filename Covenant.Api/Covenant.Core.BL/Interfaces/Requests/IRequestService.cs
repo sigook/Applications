@@ -9,7 +9,6 @@ namespace Covenant.Core.BL.Interfaces.Requests;
 
 public interface IRequestService
 {
-    Task<Result> SendInvitation(Guid requestId);
     Task<Result> OpenRequest(Guid requestId, string finalizedBy);
     Task<Result<Guid>> CreateRequest(RequestCreateModel model);
     Task<Result<Guid>> DuplicateRequest(Guid sourceRequestId, RequestCreateModel model);

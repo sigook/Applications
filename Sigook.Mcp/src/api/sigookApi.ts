@@ -4,6 +4,7 @@ import type { SigookSession } from '../auth/sigookSession.js';
 import type { SigookEnvironment } from '../config/environment.js';
 import type {
   AgencyRequestListModel,
+  AgencyWorkerRequestModel,
   CandidateCreateModel,
   CandidateListModel,
   CatalogItem,
@@ -16,7 +17,10 @@ import type {
   NoteModel,
   PaginatedList,
   ProvinceModel,
+  RequestApplicantDetailModel,
   RequestApplicantModel,
+  RequestInvitationModel,
+  RequestInvitationPreviewModel,
   SkillModel,
   TeamsFileModel,
   UserInfo,
@@ -139,6 +143,18 @@ export class SigookApi {
 
   addApplicant = (requestId: string, model: RequestApplicantModel, signal?: AbortSignal) =>
     this.asResult<unknown>('POST', `api/agency/recruiting/requests/${requestId}/applicants`, { json: model, signal });
+
+  getRequestWorkers = (requestId: string, pageIndex: number, pageSize: number, signal?: AbortSignal) =>
+    this.get<PaginatedList<AgencyWorkerRequestModel>>(`api/agency/recruiting/requests/${requestId}/workers?${query({ pageIndex, pageSize })}`, signal);
+
+  getRequestApplicants = (requestId: string, pageIndex: number, pageSize: number, signal?: AbortSignal) =>
+    this.get<PaginatedList<RequestApplicantDetailModel>>(`api/agency/recruiting/requests/${requestId}/applicants?${query({ pageIndex, pageSize })}`, signal);
+
+  previewInvitations = (requestId: string, model: RequestInvitationModel, signal?: AbortSignal) =>
+    this.asResult<RequestInvitationPreviewModel>('POST', `api/agency/recruiting/requests/${requestId}/invitations/preview`, { json: model, signal });
+
+  sendInvitations = (requestId: string, model: RequestInvitationModel, signal?: AbortSignal) =>
+    this.asResult<unknown>('POST', `api/agency/recruiting/requests/${requestId}/invitations`, { json: model, signal });
 
   getCompanies = (search: string, pageSize: number, signal?: AbortSignal) =>
     this.get<PaginatedList<CompanyProfileListModel>>(`api/agency/recruiting/clients?${query({ businessInfo: search, pageSize })}`, signal);

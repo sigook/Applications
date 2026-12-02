@@ -21,23 +21,29 @@ public class CandidateRepository(CovenantContext context, IOptions<FilesConfigur
 
     public Task<bool> CandidateExists(string email) => Context.Candidates.AnyAsync(u => u.Email.ToLower().Equals(email.ToLower()));
 
-    public Task<List<CandidateContactInfoModel>> GetCandidatesAvailableToInvite(Guid agencyId, Guid requestId) =>
-        Context.Candidates
+    public Task<List<CandidateContactInfoModel>> GetCandidatesAvailableToInvite(Guid agencyId, Guid requestId, IReadOnlyCollection<Guid> cityIds, IReadOnlyCollection<string> skillTerms)
+    {
+        var skillMatches = Context.SkillMatchesAnyPredicate<CandidateSkill>(skillTerms, s => s.Skill);
+        return Context.Candidates
             .AsNoTracking()
             .Where(c => c.AgencyId == agencyId && !c.Dnu && !c.EmailUnsubscribed)
             .Where(c => !string.IsNullOrEmpty(c.Email) && c.Email.Contains("@"))
-            .Where(c => c.CityId.HasValue || !string.IsNullOrEmpty(c.Address))
+            .Where(c => c.CityId.HasValue ? cityIds.Contains(c.CityId.Value) : !string.IsNullOrEmpty(c.Address))
             .Where(c => !c.RequestApplicants.Any(ra => ra.RequestId == requestId))
+            .Where(c => c.Skills.AsQueryable().Any(skillMatches))
             .OrderBy(c => c.NumberId)
+            .ThenBy(c => c.Id)
             .Select(c => new CandidateContactInfoModel
             {
                 Id = c.Id,
                 Name = c.Name,
                 Email = c.Email,
                 Address = c.Address,
-                CityId = c.CityId
+                CityId = c.CityId,
+                Skills = c.Skills.AsQueryable().Where(skillMatches).Select(s => s.Skill).ToList()
             })
             .ToListAsync();
+    }
 
     public async Task<PaginatedList<CandidateListModel>> GetCandidates(IEnumerable<Guid> agencyIds, GetCandidatesFilter filter)
     {

@@ -47,8 +47,6 @@ public class CancelRequestServiceTest
             Mock.Of<ICurrentUserService>(),
             Mock.Of<IRazorViewToStringRenderer>(),
             Mock.Of<IEmailService>(),
-            Mock.Of<IMessagePublisher>(),
-            Options.Create(new ServiceBusConfiguration()),
             new RequestCreateModelValidator(),
             new RequestUpdateRequirementsModelValidator(),
             new RequestAdapter(),

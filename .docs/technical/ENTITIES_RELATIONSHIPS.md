@@ -245,9 +245,9 @@ Pre-registration prospect managed by recruiters — no `User`, no login, minimal
 `ResidencyStatus`, `Dnu`, `CreatedAt`. Domain methods `AddSkill`/`AddPhone`/`AddEmail`
 (duplicate-skill guard, phone required). `CanConvertToWorker` requires email, phone, city and not DNU:
 the worker's `Location` is built from the candidate's `Address` + `PostalCode` + `CityId`, and the
-master agency is resolved from the city's country. Request matching (apply as candidate, invitations)
-compares `CityId` with the request `JobLocation.CityId`; candidates without a city fall back to a
-text match of `Address` against the city name.
+master agency is resolved from the city's country. Invitations compare `CityId` with the invited cities (request city by
+default, nearby cities from the Sigook MCP); applying through the invitation link does not check the city. Candidates without a city fall back to a text match of `Address`
+against the city name. Invitations also require a skill matching the request job title or job position.
 
 Children:
 

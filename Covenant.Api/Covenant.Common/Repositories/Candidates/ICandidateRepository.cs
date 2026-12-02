@@ -8,7 +8,7 @@ namespace Covenant.Common.Repositories.Candidates;
 public interface ICandidateRepository : IBaseRepository
 {
     Task<Candidate> GetCandidate(Expression<Func<Candidate, bool>> expression);
-    Task<List<CandidateContactInfoModel>> GetCandidatesAvailableToInvite(Guid agencyId, Guid requestId);
+    Task<List<CandidateContactInfoModel>> GetCandidatesAvailableToInvite(Guid agencyId, Guid requestId, IReadOnlyCollection<Guid> cityIds, IReadOnlyCollection<string> skillTerms);
     Task<bool> CandidateExists(string email);
     Task<PaginatedList<CandidateListModel>> GetCandidates(IEnumerable<Guid> agencyIds, GetCandidatesFilter filter);
     IQueryable<CandidateListModel> GetAllCandidates(IEnumerable<Guid> agencyIds, GetCandidatesFilter filter);

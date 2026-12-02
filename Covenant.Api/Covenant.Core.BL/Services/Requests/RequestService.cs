@@ -42,15 +42,12 @@ public class RequestService(
     ICurrentUserService currentUserService,
     IRazorViewToStringRenderer razorViewToStringRenderer,
     IEmailService emailService,
-    IMessagePublisher busClient,
-    IOptions<ServiceBusConfiguration> serviceBusOptions,
     IValidator<RequestCreateModel> requestCreateValidator,
     IValidator<RequestUpdateRequirementsModel> requestUpdateRequirementsValidator,
     IRequestAdapter requestAdapter,
     IMediator mediator,
     IRichTextSanitizer richTextSanitizer) : IRequestService
 {
-    private readonly ServiceBusConfiguration serviceBusConfiguration = serviceBusOptions.Value;
 
     private void SanitizeRichText(RequestCreateModel model)
     {
@@ -452,21 +449,6 @@ public class RequestService(
         var positionRate = await companyRepository.GetJobPosition(model.JobPositionRateId.Value);
         if (positionRate is null) return Result.Fail(ApiResources.InvalidJobPosition);
         request.UseJobPosition(positionRate);
-        return Result.Ok();
-    }
-
-    public async Task<Result> SendInvitation(Guid requestId)
-    {
-        var request = await requestRepository.GetRequest(r => r.Id == requestId);
-        if (request is null || !request.CanBeUpdated) return Result.Fail(ApiResources.RequestNotAvailable);
-        if (!request.HasRates) return Result.Fail(Request.RatesPendingMessage);
-
-        var now = timeProvider.GetLocalNow().DateTime;
-        var canBeSent = request.CanInvitationBeSendIt(now);
-        if (!canBeSent) return canBeSent;
-
-        var job = new SendInvitationJob(requestId, currentUserService.GetNickname());
-        await busClient.SendMessageAsync(job, serviceBusConfiguration.InvitationQueue);
         return Result.Ok();
     }
 

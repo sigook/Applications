@@ -13,6 +13,7 @@ public interface ICatalogRepository : IBaseRepository
     Task<List<ProvinceModel>> GetProvinces(string countryCode);
     Task<List<CityModel>> GetCities(Guid provinceId);
     Task<CityModel> GetCity(Guid cityId);
+    Task<List<CityModel>> GetCitiesByIds(IReadOnlyCollection<Guid> cityIds);
     Task<CityModel> GetCity(string name);
     Task<bool> CityExists(string name);
     Task<List<BaseModel<Guid>>> GetAvailability();

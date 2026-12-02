@@ -28,7 +28,7 @@ public interface IWorkerRepository : IBaseRepository
     Task<List<WorkerProfileHolidayModel>> GetWorkerProfileHoliday(Guid workerProfileId);
     Task<PaginatedList<PayStubHistoryModel>> GetWageHistory(IEnumerable<Guid> agencyIds, Guid workerProfileId, GetWorkerPayStubHistoryFilter filter);
     Task<PaginatedList<WorkerProfileNoteListModel>> GetWorkerProfileNotes(Guid workerProfileId, Pagination pagination);
-    Task<List<WorkerContactInfoModel>> GetWorkersAvailableToInvite(Guid agencyId, Guid cityId);
+    Task<List<WorkerContactInfoModel>> GetWorkersAvailableToInvite(Guid agencyId, IReadOnlyCollection<Guid> cityIds, IReadOnlyCollection<string> skillTerms);
     Task<IEnumerable<WorkerSINExpiredModel>> GetWorkersSinExpired(DateTime date);
     Task<IEnumerable<WorkerLicenseExpiredModel>> GetWorkerLicensesExpired(DateTime date);
     Task<WorkerProfileTaxCategory> GetWorkerProfileTaxCategory(Guid workerProfileId);

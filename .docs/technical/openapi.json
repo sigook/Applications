@@ -12291,6 +12291,164 @@
         }
       }
     },
+    "/api/agency/recruiting/requests/{requestId}/invitations/preview": {
+      "post": {
+        "tags": [
+          "Invitations"
+        ],
+        "summary": "Lists the workers and candidates that would be invited to the request: they live in one of the given cities and have at least one skill that matches the job title or job position of the request. Sends nothing.",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "description": "Identifier of the request.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/System.Guid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cities to invite from. Empty means the city of the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.RequestInvitationModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.RequestInvitationModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.RequestInvitationModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.RequestInvitationPreviewModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "401": {
+            "description": "Unauthorized — authentication required"
+          },
+          "403": {
+            "description": "Forbidden — insufficient permissions"
+          }
+        }
+      }
+    },
+    "/api/agency/recruiting/requests/{requestId}/invitations": {
+      "post": {
+        "tags": [
+          "Invitations"
+        ],
+        "summary": "Queues a job that invites the workers and candidates returned by the preview for the same cities, and notifies the recruitment team on Teams when it finishes.",
+        "parameters": [
+          {
+            "name": "requestId",
+            "in": "path",
+            "description": "Identifier of the request.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/System.Guid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cities to invite from. Empty means the city of the request.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.RequestInvitationModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.RequestInvitationModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.RequestInvitationModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": { }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "401": {
+            "description": "Unauthorized — authentication required"
+          },
+          "403": {
+            "description": "Forbidden — insufficient permissions"
+          }
+        }
+      }
+    },
     "/api/agency/recruiting/requests/{requestId}/notes": {
       "post": {
         "tags": [
@@ -14187,7 +14345,7 @@
         "tags": [
           "Requests"
         ],
-        "summary": "Queues a job that sends invitations to potential workers for the specified request and notifies the recruitment team on Teams when it finishes.",
+        "summary": "Queues a job that invites the workers and candidates of the request city whose skills match its job title or job position, and notifies the recruitment team on Teams when it finishes.",
         "parameters": [
           {
             "name": "id",
@@ -30996,6 +31154,26 @@
       "Covenant.Common.Models.Requests.Agencies.GetRequestSortBy": {
         "type": "integer"
       },
+      "Covenant.Common.Models.Requests.Agencies.InvitationRecipientModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/System.Guid"
+          },
+          "name": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "email": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "city": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "skills": {
+            "$ref": "#/components/schemas/System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+          }
+        }
+      },
       "Covenant.Common.Models.Requests.Agencies.RequestApplicantModel": {
         "type": "object",
         "properties": {
@@ -31066,6 +31244,55 @@
           },
           "lastName": {
             "$ref": "#/components/schemas/System.String"
+          }
+        }
+      },
+      "Covenant.Common.Models.Requests.Agencies.RequestInvitationModel": {
+        "type": "object",
+        "properties": {
+          "cityIds": {
+            "$ref": "#/components/schemas/System.Collections.Generic.List`1[[System.Guid, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+          }
+        }
+      },
+      "Covenant.Common.Models.Requests.Agencies.RequestInvitationPreviewModel": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "$ref": "#/components/schemas/System.Guid"
+          },
+          "numberId": {
+            "$ref": "#/components/schemas/System.Int32"
+          },
+          "jobTitle": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "jobPosition": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "requestCity": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "requestProvince": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "skillTerms": {
+            "$ref": "#/components/schemas/System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+          },
+          "cities": {
+            "$ref": "#/components/schemas/System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+          },
+          "canBeSent": {
+            "$ref": "#/components/schemas/System.Boolean"
+          },
+          "warnings": {
+            "$ref": "#/components/schemas/System.Collections.Generic.List`1[[System.String, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+          },
+          "workers": {
+            "$ref": "#/components/schemas/System.Collections.Generic.List`1[[Covenant.Common.Models.Requests.Agencies.InvitationRecipientModel, Covenant.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+          },
+          "candidates": {
+            "$ref": "#/components/schemas/System.Collections.Generic.List`1[[Covenant.Common.Models.Requests.Agencies.InvitationRecipientModel, Covenant.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
           }
         }
       },
@@ -35484,6 +35711,12 @@
           "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.ApplicantSearchResultModel"
         }
       },
+      "System.Collections.Generic.List`1[[Covenant.Common.Models.Requests.Agencies.InvitationRecipientModel, Covenant.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/Covenant.Common.Models.Requests.Agencies.InvitationRecipientModel"
+        }
+      },
       "System.Collections.Generic.List`1[[Covenant.Common.Models.Requests.Agencies.WorkerRequestHistoryModel, Covenant.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]": {
         "type": "array",
         "items": {
@@ -35962,6 +36195,9 @@
     },
     {
       "name": "Applicants"
+    },
+    {
+      "name": "Invitations"
     },
     {
       "name": "ReportTo"

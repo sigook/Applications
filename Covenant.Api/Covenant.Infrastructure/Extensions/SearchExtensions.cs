@@ -13,6 +13,8 @@ public static class SearchExtensions
     private static readonly MethodInfo LikeMethod = typeof(DbFunctionsExtensions)
         .GetMethod(nameof(DbFunctionsExtensions.Like), [typeof(DbFunctions), typeof(string), typeof(string), typeof(string)]);
 
+    private const int MinimumContainedSkillLength = 3;
+
     private static readonly Expression EscapeCharacter = Expression.Constant(@"\");
 
     private static readonly MethodInfo UnaccentLowerMethod = typeof(PostgresFunctions)
@@ -54,6 +56,28 @@ public static class SearchExtensions
             ReplacingExpressionVisitor.Replace(isCatalogMatch.Parameters[0], skill.Body, isCatalogMatch.Body),
             skill.Parameters);
         return SearchPredicate(term, skill).Or(catalogMatch);
+    }
+
+    public static Expression<Func<T, bool>> SkillMatchesAnyPredicate<T>(this CovenantContext context, IEnumerable<string> terms, Expression<Func<T, string>> skill)
+    {
+        var predicates = (terms ?? [])
+            .Where(HasSearchTokens)
+            .Select(term => context.SkillSearchPredicate(term, skill).Or(SkillContainedInPredicate(term, skill)))
+            .ToList();
+        return predicates.Count == 0
+            ? Expression.Lambda<Func<T, bool>>(Expression.Constant(false), skill.Parameters)
+            : predicates.Aggregate((left, right) => left.Or(right));
+    }
+
+    private static Expression<Func<T, bool>> SkillContainedInPredicate<T>(string term, Expression<Func<T, string>> skill)
+    {
+        var paddedTerm = $" {string.Join(' ', term.ToSearchTokens())} ";
+        Expression<Func<string, bool>> isContained = value =>
+            value.Length >= MinimumContainedSkillLength &&
+            EF.Functions.Like(paddedTerm, "% " + PostgresFunctions.unaccent_lower(value).Trim() + " %");
+        return Expression.Lambda<Func<T, bool>>(
+            ReplacingExpressionVisitor.Replace(isContained.Parameters[0], skill.Body, isContained.Body),
+            skill.Parameters);
     }
 
     public static Expression<Func<T, bool>> SimilarityPredicate<T>(string term, double threshold, params Expression<Func<T, string>>[] fields)

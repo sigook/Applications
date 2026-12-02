@@ -56,7 +56,7 @@ export function registerCandidateTools(server: McpServer, { api }: Services): vo
   });
 
   server.registerTool('add_candidate_document', {
-    description: 'Uploads an extra document (resume, certificate...) to an existing candidate.',
+    description: 'Attaches an extra recruiting file (another resume, cover letter) to an existing candidate, e.g. during import-candidates. It does not count for compliance: compliance documents (WHMIS, licenses, IDs) only go to workers, with add_worker_document or add_request_documents.',
     inputSchema: {
       candidateId: z.guid().describe('Candidate id.'),
       filePath: z.string().describe('Local file path (pdf, doc, docx, png, jpg).'),

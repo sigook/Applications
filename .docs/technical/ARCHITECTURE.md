@@ -248,7 +248,7 @@ same tree.
 | `Services/Companies/` | `CompanyService` |
 | `Services/Locations/` | `LocationService` |
 | `Services/Notifications/` | `NotificationService` |
-| `Services/Requests/` | `RequestService`, `RequestApplicantService`, `RequestApplicantNotificationService`, `RequestInvitationService` (bulk SendGrid invitations), `RequestDetailsService` (request sub-resources: shift, report-to, requested-by, skills, notes, worker notes, start date), `RunnerService`, `WeeklyBoardService`, `TimesheetService` |
+| `Services/Requests/` | `RequestService`, `RequestApplicantService`, `RequestApplicantNotificationService`, `RequestInvitationService` (invitation preview, queueing and the bulk SendGrid batch, by cities + matching skills), `RequestDetailsService` (request sub-resources: shift, report-to, requested-by, skills, notes, worker notes, start date), `RunnerService`, `WeeklyBoardService`, `TimesheetService` |
 | `Services/Sales/` | `SalesService` (deals, interactions, dashboard) |
 | `Services/Workers/` | `WorkerService`, `WorkerProfileUpdateService` (worker profile sections, job experience, certificate/license/document deletes) |
 | `Services/Shared/` | `SkillService`, `CatalogService` (catalog writes) |
