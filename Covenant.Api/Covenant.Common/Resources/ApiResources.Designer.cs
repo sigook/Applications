@@ -29,7 +29,7 @@ namespace Covenant.Common.Resources {
         private static global::System.Globalization.CultureInfo resourceCulture;
         
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
-        internal ApiResources() {
+        public ApiResources() {
         }
         
         /// <summary>
@@ -671,16 +671,7 @@ namespace Covenant.Common.Resources {
                 return ResourceManager.GetString("InvalidJobPosition", resourceCulture);
             }
         }
-
-        /// <summary>
-        ///   Looks up a localized string similar to A role with this name and rates already exists for this client.
-        /// </summary>
-        public static string JobPositionAlreadyExists {
-            get {
-                return ResourceManager.GetString("JobPositionAlreadyExists", resourceCulture);
-            }
-        }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to Invalid Request.
         /// </summary>
@@ -723,6 +714,15 @@ namespace Covenant.Common.Resources {
         public static string JobPosition {
             get {
                 return ResourceManager.GetString("JobPosition", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A role with this name and rates already exists for this client.
+        /// </summary>
+        public static string JobPositionAlreadyExists {
+            get {
+                return ResourceManager.GetString("JobPositionAlreadyExists", resourceCulture);
             }
         }
         
@@ -1195,7 +1195,7 @@ namespace Covenant.Common.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to This order isn&apos;t available.
+        ///   Looks up a localized string similar to This request isn&apos;t available.
         /// </summary>
         public static string RequestNotAvailable {
             get {
@@ -1265,22 +1265,13 @@ namespace Covenant.Common.Resources {
                 return ResourceManager.GetString("SocialInsuranceAlreadyTaken", resourceCulture);
             }
         }
-
+        
         /// <summary>
         ///   Looks up a localized string similar to The profile already has a different social insurance number. Correct it from the social insurance section first..
         /// </summary>
         public static string SocialInsuranceConflict {
             get {
                 return ResourceManager.GetString("SocialInsuranceConflict", resourceCulture);
-            }
-        }
-
-        /// <summary>
-        ///   Looks up a localized string similar to Social insurance number replaced ({0} to {1}) from a SIN/SSN identification document upload..
-        /// </summary>
-        public static string SocialInsuranceReplacedNote {
-            get {
-                return ResourceManager.GetString("SocialInsuranceReplacedNote", resourceCulture);
             }
         }
         
@@ -1299,6 +1290,15 @@ namespace Covenant.Common.Resources {
         public static string SocialInsuranceFile {
             get {
                 return ResourceManager.GetString("SocialInsuranceFile", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Social insurance number replaced ({0} to {1}) from a SIN/SSN identification document upload..
+        /// </summary>
+        public static string SocialInsuranceReplacedNote {
+            get {
+                return ResourceManager.GetString("SocialInsuranceReplacedNote", resourceCulture);
             }
         }
         
@@ -1352,8 +1352,7 @@ namespace Covenant.Common.Resources {
         /// </summary>
         public static string TimeSheetRepository_DeleteTimeSheet_Timesheet_currently_used_in_an_invoice_please_first_delete_the_invoice {
             get {
-                return ResourceManager.GetString("TimeSheetRepository_DeleteTimeSheet_Timesheet_currently_used_in_an_invoice_please" +
-                        "_first_delete_the_invoice", resourceCulture);
+                return ResourceManager.GetString("TimeSheetRepository_DeleteTimeSheet_Timesheet_currently_used_in_an_invoice_please_first_delete_the_invoice", resourceCulture);
             }
         }
         
@@ -1448,10 +1447,7 @@ namespace Covenant.Common.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to 
-        ///            You can not apply for this job.
-        ///            This job is not available
-        ///        .
+        ///   Looks up a localized string similar to              You can not apply for this job.             This job is not available         .
         /// </summary>
         public static string WorkerCanNotApplyToJob {
             get {
@@ -1496,7 +1492,7 @@ namespace Covenant.Common.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Sorry, you are not in any Order please contact your agency.
+        ///   Looks up a localized string similar to Sorry, you are not in any Request please contact your agency.
         /// </summary>
         public static string WorkerIsNotInARequest {
             get {

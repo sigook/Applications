@@ -100,8 +100,8 @@ describe('Invoices', () => {
   it('loads newest invoices first, shows the grand total and keeps the filter', async () => {
     const wrapper = await setup();
 
-    expect(lastFilter()).toMatchObject({ sortBy: 1, isDescending: true, pageIndex: 1 });
-    expect(useAgencyStore().agencyInvoiceFilter).toMatchObject({ sortBy: 1, isDescending: true });
+    expect(lastFilter()).toMatchObject({ sortBy: 0, isDescending: true, pageIndex: 1 });
+    expect(useAgencyStore().agencyInvoiceFilter).toMatchObject({ sortBy: 0, isDescending: true });
     expect(wrapper.find('.page-header').text()).toContain('$3,390.00');
     expect(wrapper.find('.page-header').text()).toContain('2');
   });
@@ -194,7 +194,7 @@ describe('Invoices', () => {
     menuItem('Payments report').click();
     await flushPromises();
 
-    expect(downloadInvoicesPaymentsReport).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 1, isDescending: true }));
+    expect(downloadInvoicesPaymentsReport).toHaveBeenCalledWith(expect.objectContaining({ sortBy: 0, isDescending: true }));
     expect(downloadFile).toHaveBeenCalledWith(blob, expect.stringMatching(/^Payments_/));
   });
 
