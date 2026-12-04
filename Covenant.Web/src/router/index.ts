@@ -67,6 +67,10 @@ const routes: RouteRecordRaw[] = [
     name: 'terms_conditions',
     component: TermsConditionsView,
   },
+  {
+    path: '/:pathMatch(.*)*',
+    redirect: '/',
+  },
 ]
 
 const router = createRouter({

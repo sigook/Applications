@@ -46,6 +46,7 @@ vi.mock('@/modules/landing/routes', () => ({
     },
     { path: '/landing-untitled', component: { render: () => null }, meta: { layout: 'landing' } },
     { path: '/titled-portal', component: { render: () => null }, meta: { title: 'Ignored', description: 'Ignored' } },
+    { path: '/landing-soon', component: { render: () => null }, meta: { layout: 'landing', title: 'Soon', noindex: true } },
   ],
 }));
 
@@ -71,6 +72,7 @@ async function flushTimers() {
 
 beforeEach(async () => {
   document.head.innerHTML = [
+    '<meta name="robots" content="">',
     '<meta name="description" content="">',
     '<meta property="og:title" content="">',
     '<meta property="og:description" content="">',
@@ -245,5 +247,33 @@ describe('page meta', () => {
 
     expect(canonical()).toBeUndefined();
     expect(document.title).toBe(DEFAULT_TITLE);
+  });
+
+  it('removes the previous canonical and og:url when landing on not-found', async () => {
+    await router.push('/landing-page');
+
+    await router.push('/missing-page');
+
+    expect(canonical()).toBeUndefined();
+    expect(document.head.querySelector('meta[property="og:url"]')).toBeNull();
+  });
+
+  it('creates og:url when the document has none', async () => {
+    document.head.innerHTML = '';
+
+    await router.push('/landing-page');
+
+    expect(meta('meta[property="og:url"]').content).toBe('https://www.sigook.com/landing-page');
+  });
+
+  it.each([
+    ['/landing-page', 'index, follow'],
+    ['/landing-soon', 'noindex, follow'],
+    ['/titled-portal', 'noindex, follow'],
+    ['/missing-page', 'noindex, follow'],
+  ])('sets robots for %s to %s', async (path, robots) => {
+    await router.push(path);
+
+    expect(meta('meta[name="robots"]').content).toBe(robots);
   });
 });

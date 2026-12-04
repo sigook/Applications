@@ -133,8 +133,18 @@ function setCanonical(path: string): void {
     document.head.appendChild(link);
   }
   link.href = url;
-  const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
-  if (ogUrl) ogUrl.setAttribute("content", url);
+  let ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
+  if (!ogUrl) {
+    ogUrl = document.createElement("meta");
+    ogUrl.setAttribute("property", "og:url");
+    document.head.appendChild(ogUrl);
+  }
+  ogUrl.setAttribute("content", url);
+}
+
+function removeCanonical(): void {
+  document.querySelector('link[rel="canonical"]')?.remove();
+  document.querySelector('meta[property="og:url"]')?.remove();
 }
 
 const SITE_NAME = "Sigook";
@@ -154,7 +164,10 @@ function setPageMeta(to: RouteLocationNormalized): void {
   const title = isLanding && pageTitle ? `${pageTitle} | ${SITE_NAME}` : DEFAULT_TITLE;
   const description = (isLanding && pageDescription) || DEFAULT_DESCRIPTION;
 
+  const indexable = isLanding && !to.meta.noindex;
+
   document.title = title;
+  setMetaContent('meta[name="robots"]', indexable ? "index, follow" : "noindex, follow");
   setMetaContent('meta[name="description"]', description);
   setMetaContent('meta[property="og:title"]', title);
   setMetaContent('meta[property="og:description"]', description);
@@ -164,7 +177,10 @@ function setPageMeta(to: RouteLocationNormalized): void {
 
 router.afterEach((to) => {
   setPageMeta(to);
-  if (to.name === "not-found") return;
+  if (to.name === "not-found") {
+    removeCanonical();
+    return;
+  }
   setCanonical(to.path);
 });
 

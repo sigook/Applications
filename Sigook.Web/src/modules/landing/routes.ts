@@ -12,14 +12,6 @@ const SpecialProjects    = () => import('@/modules/landing/pages/SpecialProjects
 const PrivacyPolicy      = () => import('@/modules/landing/pages/Legal/PrivacyPolicy.vue');
 const TermsAndConditions = () => import('@/modules/landing/pages/Legal/TermsAndConditions.vue');
 const Disclaimer         = () => import('@/modules/landing/pages/Legal/Disclaimer.vue');
-const ComingSoon         = () => import('@/modules/landing/pages/ComingSoon.vue');
-
-const cs = (path: string, name: string, title: string): RouteRecordRaw => ({
-    path,
-    name,
-    component: ComingSoon,
-    meta: { layout: 'landing', requiresAuth: false, title },
-});
 
 const routesLanding: RouteRecordRaw[] = [
     {
@@ -99,12 +91,12 @@ const routesLanding: RouteRecordRaw[] = [
         component: Disclaimer,
         meta: { layout: 'landing', requiresAuth: false, title: 'Disclaimer' },
     },
-    cs('/certified',  'certified',  'Licensed & Certified'),
-    cs('/payroll',    'payroll',    'Payroll Solutions'),
-    cs('/sign-up',    'sign-up',    'Sign Up'),
-    cs('/sign-in',    'sign-in',    'Sign In'),
 
     { path: '/home', redirect: '/' },
+    { path: '/payroll', redirect: '/employers' },
+    { path: '/certified', redirect: '/' },
+    { path: '/sign-in', redirect: '/login' },
+    { path: '/sign-up', redirect: '/register-worker' },
     { path: '/jobSeekers', redirect: '/open-positions' },
     { path: '/jobSeekers/:position', redirect: '/open-positions' },
     { path: '/business', redirect: '/employers' },

@@ -87,9 +87,7 @@ const footerLinks: readonly FooterColumn[] = [
     ariaLabel: 'Services',
     links: [
       { label: 'Temporary Staffing', to: '/employers' },
-      { label: 'Payroll Services', to: '/payroll' },
       { label: 'Workforce Solutions', to: '/talents' },
-      { label: 'Compliance', to: '/certified' },
     ],
   },
 ]

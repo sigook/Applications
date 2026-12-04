@@ -1,8 +1,21 @@
 {
-  "navigationFallback": {
-    "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/favicon.ico", "/robots.txt", "/sitemap.xml"]
-  },
+  "trailingSlash": "never",
+  "routes": [
+    { "route": "/licensed-certified", "rewrite": "/index.html" },
+    { "route": "/about", "rewrite": "/index.html" },
+    { "route": "/industries", "rewrite": "/index.html" },
+    { "route": "/become-partner", "rewrite": "/index.html" },
+    { "route": "/employers", "rewrite": "/index.html" },
+    { "route": "/talents", "rewrite": "/index.html" },
+    { "route": "/open-positions", "rewrite": "/index.html" },
+    { "route": "/disclaimer", "rewrite": "/index.html" },
+    { "route": "/privacy-policy", "rewrite": "/index.html" },
+    { "route": "/terms-conditions", "rewrite": "/index.html" },
+    {
+      "route": "/assets/*",
+      "headers": { "Cache-Control": "public, max-age=31536000, immutable" }
+    }
+  ],
   "mimeTypes": {
     ".json": "application/json"
   },
@@ -14,7 +27,7 @@
   "responseOverrides": {
     "404": {
       "rewrite": "/index.html",
-      "statusCode": 200
+      "statusCode": 404
     }
   }
 }

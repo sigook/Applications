@@ -9,7 +9,7 @@ describe('Footer', () => {
     expect(wrapper.findAll('nav.footer__col').map((col) => col.attributes('aria-label'))).toEqual(['Company', 'Services']);
     expect(wrapper.findAll('nav.footer__col a').map((a) => a.attributes('href'))).toEqual([
       '/about', '/open-positions', '/industries', '/special-projects', '/partner',
-      '/employers', '/payroll', '/talents', '/certified',
+      '/employers', '/talents',
     ]);
     expect(wrapper.find('a[href="mailto:info@sigook.com"]').exists()).toBe(true);
     expect(wrapper.findAll('.footer__legal-link').map((a) => a.text())).toEqual(['Privacy Policy', 'Terms and Conditions', 'Disclaimer']);

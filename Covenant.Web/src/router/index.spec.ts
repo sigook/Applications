@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import router from './index'
 
@@ -43,5 +45,25 @@ describe('router', () => {
 
   it('scrolls to the top on any other navigation', () => {
     expect(scroll('/about', '/')).toEqual({ top: 0, behavior: 'smooth' })
+  })
+
+  it('redirects unknown paths to home', async () => {
+    await router.push('/does-not-exist')
+
+    expect(router.currentRoute.value.name).toBe('home')
+  })
+
+  it('lists every page route in the static web app config so it is not served as 404', () => {
+    const config = JSON.parse(readFileSync(resolve(__dirname, '../../public/staticwebapp.config.json'), 'utf8')) as {
+      routes: { route: string; rewrite?: string }[]
+    }
+    const rewritten = config.routes.filter((r) => r.rewrite === '/index.html').map((r) => r.route).sort()
+    const pages = router
+      .getRoutes()
+      .filter((r) => !r.redirect && r.path !== '/')
+      .map((r) => r.path)
+      .sort()
+
+    expect(rewritten).toEqual(pages)
   })
 })
