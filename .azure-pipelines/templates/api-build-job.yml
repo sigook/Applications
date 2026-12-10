@@ -42,7 +42,7 @@ jobs:
             command: 'publish'
             publishWebProjects: false
             projects: 'Covenant.Api/Covenant.Api/Covenant.Api.csproj'
-            arguments: '--configuration Release --no-build --output $(Build.ArtifactStagingDirectory)/api'
+            arguments: '--configuration Release --runtime linux-x64 --self-contained false --output $(Build.ArtifactStagingDirectory)/api'
             zipAfterPublish: false
             modifyOutputPath: false
 

@@ -8,6 +8,7 @@
 		<OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
 		<OpenApiGenerateDocuments Condition="'$(TF_BUILD)' == 'true'">false</OpenApiGenerateDocuments>
 		<OpenApiGenerateDocumentsOnBuild>$(OpenApiGenerateDocuments)</OpenApiGenerateDocumentsOnBuild>
+		<PublishReadyToRun>true</PublishReadyToRun>
 		<OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)\..\..\.docs\technical</OpenApiDocumentsDirectory>
 	</PropertyGroup>
 
