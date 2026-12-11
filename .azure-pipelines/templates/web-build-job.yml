@@ -96,13 +96,19 @@ jobs:
             artifactName: 'web-coverage'
             targetPath: '$(Agent.TempDirectory)/web-coverage'
 
-        - script: node scripts/test-affected.mjs --base "$(coverageBaselineSha)" --baseline "$(Agent.TempDirectory)/web-coverage/coverage-baseline.json"
+        - script: |
+            node scripts/test-affected.mjs --base "$(coverageBaselineSha)" --baseline "$(Agent.TempDirectory)/web-coverage/coverage-baseline.json"
+            status=$?
+            if [ -f test-results/junit.xml ]; then
+              echo "##vso[task.setvariable variable=webTestResultsExist]true"
+            fi
+            exit $status
           displayName: 'Unit Tests (affected)'
           workingDirectory: $(workingDirectory)
 
       - task: PublishTestResults@2
         displayName: 'Publish Unit Test Results'
-        condition: succeededOrFailed()
+        condition: and(succeededOrFailed(), eq(variables['webTestResultsExist'], 'true'))
         inputs:
           testResultsFormat: 'JUnit'
           testResultsFiles: '$(workingDirectory)/test-results/junit.xml'

@@ -19,7 +19,11 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     chunkSizeWarningLimit: 1024,
-    rollupOptions: {
+    rolldownOptions: {
+      checks: {
+        eval: false,
+        pluginTimings: false,
+      },
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
