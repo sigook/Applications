@@ -46,6 +46,7 @@ public class CandidateService(
     private const string CandidateNotFound = "Candidate not found";
     private const string NoteNotFound = "Note not found";
     private const string DocumentNotFound = "Document not found";
+    private const string AgencyNotAvailable = "The selected agency is not available";
 
     public async Task<Result<ResultGenerateDocument<byte[]>>> BulkCandidates(Guid agencyId, Stream file)
     {
@@ -216,11 +217,13 @@ public class CandidateService(
         return Result.Ok(candidate.Value.Id);
     }
 
-    public async Task<Result<Guid>> CreateCandidateWithResume(Guid agencyId)
+    public async Task<Result<Guid>> CreateCandidateWithResume()
     {
         var validation = uploadedFilesService.Validate();
         if (!validation) return Result.Fail<Guid>(validation.Errors);
         var model = uploadedFilesService.GetModel<CandidateCreateModel>();
+        var agencyId = model.AgencyId ?? currentUserService.GetAgencyId();
+        if (!currentUserService.GetAgencyIds().Contains(agencyId)) return Result.Fail<Guid>(AgencyNotAvailable);
         var result = await CreateCandidate(model, agencyId);
         if (!result) return result;
         await uploadedFilesService.Upload([model.FileName]);

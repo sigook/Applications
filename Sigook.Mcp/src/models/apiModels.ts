@@ -29,6 +29,7 @@ export interface IdResponse {
 
 export interface AgencyRequestListModel {
   id: string;
+  agencyId: string;
   numberId: number;
   jobTitle: string;
   companyFullName: string;
@@ -78,6 +79,7 @@ export interface CandidateCreateModel {
   phoneNumbers: PhoneNumberModel[];
   skills: SkillModel[];
   fileName?: string | null;
+  agencyId?: string | null;
 }
 
 export interface CovenantFileModel {

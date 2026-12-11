@@ -28822,6 +28822,16 @@
           },
           "fileName": {
             "$ref": "#/components/schemas/System.String"
+          },
+          "agencyId": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/System.Nullable`1[[System.Guid, System.Private.CoreLib, Version=10.0.0.0, Culture=neutral, PublicKeyToken=7cec85d7bea7798e]]"
+              }
+            ]
           }
         }
       },

@@ -7,7 +7,7 @@ namespace Covenant.Core.BL.Interfaces.Candidates;
 public interface ICandidateService
 {
     Task<Result<Guid>> CreateCandidate(CandidateCreateModel model, Guid agencyId, bool validatePhone = true);
-    Task<Result<Guid>> CreateCandidateWithResume(Guid agencyId);
+    Task<Result<Guid>> CreateCandidateWithResume();
     Task<Result> UpdateCandidate(Guid id, CandidateCreateModel model);
     Task<Result> UpdateRecruiterCandidate(Guid id);
     Task<Result> DeleteCandidate(Guid id);

@@ -17,4 +17,5 @@ public class CandidateCreateModel
     public IEnumerable<PhoneNumberModel> PhoneNumbers { get; set; } = [];
     public IEnumerable<SkillModel> Skills { get; set; } = [];
     public string FileName { get; set; }
+    public Guid? AgencyId { get; set; }
 }

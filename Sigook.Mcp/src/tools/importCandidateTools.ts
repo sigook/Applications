@@ -42,7 +42,7 @@ const fail = (step: string, error: string): ImportOutcome => ({ success: false, 
 
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 
-async function importCandidate(input: CandidateRow, { api, catalog }: Services, signal: AbortSignal): Promise<ImportOutcome> {
+export async function importCandidate(input: CandidateRow, { api, catalog }: Services, signal: AbortSignal): Promise<ImportOutcome> {
   const warnings: string[] = [];
   const phone = tryNormalizePhone(input.phone);
   if (!phone) return fail('phone', `Phone '${input.phone}' does not have 10 digits.`);
@@ -88,7 +88,8 @@ async function importCandidate(input: CandidateRow, { api, catalog }: Services, 
       dnu: false,
       phoneNumbers: [{ phoneNumber: phone }],
       skills: toSkills(input.skills),
-      fileName
+      fileName,
+      agencyId: request?.agencyId
     }, fileName ? { path: input.resumePath!, fileName } : undefined, signal);
     if (!create.success)
       return { success: false, step: 'create', statusCode: create.statusCode, error: create.error, warnings };
@@ -139,7 +140,7 @@ function outcomeKind(outcome: ImportOutcome): 'created' | 'existed' | 'failed' {
 
 export function registerImportCandidateTools(server: McpServer, services: Services): void {
   server.registerTool('import_candidate', {
-    description: 'Imports one candidate in a single call: normalizes the phone, checks duplicates by phone, resolves the city, looks up the source and the request by number, creates the candidate with the resume, applies it to the request and adds a note. Nothing is written when the phone is invalid, the city is unknown or the resume path does not exist. When the phone already belongs to a candidate it is not created again; the request application and the note go to the existing one. The result reports each step (created, applied, noteAdded) so you retry only the failed step with apply_candidate_to_request or add_candidate_note; never call import_candidate or create_candidate again once a candidateId was returned. Prefer import_candidates for more than one row.',
+    description: 'Imports one candidate in a single call: normalizes the phone, checks duplicates by phone, resolves the city, looks up the source and the request by number, creates the candidate with the resume in the agency of the request (the default agency of the signed-in person when there is no request), applies it to the request and adds a note. Nothing is written when the phone is invalid, the city is unknown or the resume path does not exist. When the phone already belongs to a candidate it is not created again; the request application and the note go to the existing one. The result reports each step (created, applied, noteAdded) so you retry only the failed step with apply_candidate_to_request or add_candidate_note; never call import_candidate or create_candidate again once a candidateId was returned. Prefer import_candidates for more than one row.',
     inputSchema: candidateRowShape
   }, async (input, { signal }) => jsonResult(await importCandidate(input, services, signal)));
 

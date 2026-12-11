@@ -14,7 +14,7 @@ export const toSkills = (skills: string[] | null | undefined) =>
 
 export function registerCandidateTools(server: McpServer, { api }: Services): void {
   server.registerTool('create_candidate', {
-    description: 'Creates a candidate in Sigook for the current agency, optionally uploading a resume file in the same call. Phone must already be in ### ###-#### format (see normalize_phone). The API rejects duplicated emails and phones; the error text is returned as-is so you can report it. Returns the new candidate id.',
+    description: 'Creates a candidate in Sigook in agencyId (the agencyId of the request from find_request when the candidate is for a request) or, without it, in the default agency of the signed-in person, optionally uploading a resume file in the same call. Phone must already be in ### ###-#### format (see normalize_phone). The API rejects duplicated emails and phones; the error text is returned as-is so you can report it. Returns the new candidate id.',
     inputSchema: {
       name: z.string().describe('Full name.'),
       phone: z.string().describe('Phone in ### ###-#### format.'),
@@ -28,7 +28,8 @@ export function registerCandidateTools(server: McpServer, { api }: Services): vo
       hasVehicle: z.boolean().nullish().default(false).describe('Whether the candidate has a vehicle. Default false.'),
       residencyStatus: z.string().nullish().describe("Residency/work status free text, e.g. 'Authorized to work in the U.S.'. Optional."),
       skills: z.array(z.string()).nullish().describe('Skills to attach. Optional.'),
-      resumePath: z.string().nullish().describe('Local path of the resume (pdf, doc, docx) as returned by read_export. Optional.')
+      resumePath: z.string().nullish().describe('Local path of the resume (pdf, doc, docx) as returned by read_export. Optional.'),
+      agencyId: z.guid().nullish().describe('Agency id of the candidate, e.g. the agencyId of the request from find_request. Optional; default agency of the signed-in person.')
     }
   }, async (input, { signal }) => {
     const { resumePath } = input;
@@ -48,7 +49,8 @@ export function registerCandidateTools(server: McpServer, { api }: Services): vo
       dnu: false,
       phoneNumbers: [{ phoneNumber: input.phone.trim() }],
       skills: toSkills(input.skills),
-      fileName
+      fileName,
+      agencyId: input.agencyId
     }, fileName ? { path: resumePath!, fileName } : undefined, signal);
     return jsonResult(result.success
       ? { success: true, candidateId: result.value.id, resumeUploaded: fileName !== undefined }

@@ -64,7 +64,7 @@ public class CandidatesController(
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Post()
     {
-        var candidateId = await candidateService.CreateCandidateWithResume(User.GetAgencyId());
+        var candidateId = await candidateService.CreateCandidateWithResume();
         if (!candidateId) return BadRequest(candidateId.Errors);
         return CreatedAtAction(nameof(GetCandidateById), new { id = candidateId.Value }, new CandidateDetailModel { Id = candidateId.Value });
     }

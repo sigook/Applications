@@ -10,6 +10,7 @@ const pickProvince = ({ id, value, code }: ProvinceModel): ProvinceModel => ({ i
 
 const pickRequest = (request: AgencyRequestListModel): AgencyRequestListModel => ({
   id: request.id,
+  agencyId: request.agencyId,
   numberId: request.numberId,
   jobTitle: request.jobTitle,
   companyFullName: request.companyFullName,

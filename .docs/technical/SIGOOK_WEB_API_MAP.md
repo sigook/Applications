@@ -70,7 +70,7 @@ Candidate pool (recruitment funnel before conversion to Worker).
 |----------|------------|----------|--------------|---------------|-------|
 | `getAgencyCandidates(filter)` | GET | `/api/agency/recruiting/candidates` | `AgencyCandidateFilter` (params) | `PaginatedList<Candidate>` | |
 | `getAgencyCandidate(id)` | GET | `/api/agency/recruiting/candidates/{id}` | — | `Candidate` | |
-| `createAgencyCandidate(model, resume?)` | POST | `/api/agency/recruiting/candidates` | `CreateCandidateModel` (multipart: `data` + resume file) | `{ id: string }` | |
+| `createAgencyCandidate(model, resume?)` | POST | `/api/agency/recruiting/candidates` | `CreateCandidateModel` (multipart: `data` + resume file) | `{ id: string }` | `agencyId` = agency picked in the form (shown with 2+ agencies); must be one of the caller's agencies, default agency when absent |
 | `updateAgencyCandidate(id, model)` | PUT | `/api/agency/recruiting/candidates/{id}` | `CreateCandidateModel` | `void` | |
 | `deleteAgencyCandidate(id)` | DELETE | `/api/agency/recruiting/candidates/{id}` | — | `void` | |
 | `updateAgencyCandidateRecruiter(id)` | PUT | `/api/agency/recruiting/candidates/{id}/Recruiter` | null | `void` | Assign recruiter |

@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using Covenant.Api.Authorization;
 using Covenant.Api.Controllers.Agencies.Recruiting.Candidates;
+using Covenant.Common.Constants;
 using Covenant.Common.Entities.Agencies;
 using Covenant.Common.Entities.Candidates;
 using Covenant.Common.Entities;
@@ -24,6 +25,7 @@ using Covenant.Integration.Tests.Configuration;
 using Covenant.Integration.Tests.Utils;
 using Microsoft.EntityFrameworkCore;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Net;
 using System.Text.Json;
 using Xunit;
@@ -81,6 +83,40 @@ public class CandidatesControllerTest(CustomWebApplicationFactory<CandidatesCont
         Assert.Equal(model.ResidencyStatus, entity.ResidencyStatus);
         Assert.All(model.PhoneNumbers, c => Assert.Contains(entity.PhoneNumbers, e => e.PhoneNumber == c.PhoneNumber));
         Assert.All(model.Skills, c => Assert.Contains(entity.Skills, e => e.Skill == c.Skill));
+        Assert.Equal(Startup.AgencyId, entity.AgencyId);
+    }
+
+    [Fact]
+    public async Task Post_WithSelectedAgency_CreatesCandidateInThatAgency()
+    {
+        var model = new CandidateCreateModel { Name = "Selected Agency", Email = "selected.agency@e.com", AgencyId = Startup.SecondAgency.Id };
+
+        HttpResponseMessage response = await PostCandidate(model);
+
+        response.EnsureSuccessStatusCode();
+        var detail = await response.Content.ReadFromJsonAsync<CandidateDetailModel>();
+        var entity = await _factory.Services.GetRequiredService<CovenantContext>().Candidates.SingleAsync(c => c.Id == detail.Id);
+        Assert.Equal(Startup.SecondAgency.Id, entity.AgencyId);
+    }
+
+    [Fact]
+    public async Task Post_WithAgencyNotAvailable_ReturnsBadRequest()
+    {
+        var model = new CandidateCreateModel { Name = "Foreign Agency", Email = "foreign.agency@e.com", AgencyId = Startup.ForeignAgency.Id };
+
+        HttpResponseMessage response = await PostCandidate(model);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.False(await _factory.Services.GetRequiredService<CovenantContext>().Candidates.AnyAsync(c => c.Name == "Foreign Agency"));
+    }
+
+    private Task<HttpResponseMessage> PostCandidate(CandidateCreateModel model)
+    {
+        var content = new MultipartFormDataContent
+        {
+            { new StringContent(JsonSerializer.Serialize(model)), "data" }
+        };
+        return _client.PostAsync(RequestUri, content);
     }
 
     [Fact]
@@ -244,6 +280,8 @@ public class CandidatesControllerTest(CustomWebApplicationFactory<CandidatesCont
         private static readonly User FakeAgencyUser = new User(CvnEmail.Create("FakeAgencyUser@email.com").Value);
         private static readonly Agency FakeAgency = new Agency { Id = FakeAgencyUser.Id, User = FakeAgencyUser };
         public static Guid AgencyId => FakeAgency.Id;
+        public static readonly Agency SecondAgency = new Agency("second", "3459876544") { User = FakeData.FakeUser() };
+        public static readonly Agency ForeignAgency = new Agency("foreign", "3459876545") { User = FakeData.FakeUser() };
         public static readonly City FakeCity = FakeData.FakeCity();
         public static readonly City FakeOtherCity = FakeData.FakeCity(FakeCity.Province);
         public static readonly Candidate FakeCandidate = new Candidate(FakeAgency.Id, "J Martin")
@@ -284,6 +322,7 @@ public class CandidatesControllerTest(CustomWebApplicationFactory<CandidatesCont
                 .AddTestAuth(o =>
                 {
                     o.AddAgencyPersonnelRole(FakeAgency.Id);
+                    o.Identity.AddClaim(new Claim(CovenantConstants.AgencyId, SecondAgency.Id.ToString()));
                     o.AddName(CurrentUser);
                 });
             services.AddTestDatabase();
@@ -310,7 +349,7 @@ public class CandidatesControllerTest(CustomWebApplicationFactory<CandidatesCont
             context.Genders.AddRange(Male, Female);
             context.Sources.Add(WebPageSource);
             context.Cities.AddRange(FakeCity, FakeOtherCity);
-            context.Agencies.Add(FakeAgency);
+            context.Agencies.AddRange(FakeAgency, SecondAgency, ForeignAgency);
             context.Candidates.Add(FakeCandidate);
             context.Candidates.Add(FakeCandidateEmpty);
             context.Candidates.Add(FakeDeleteCandidate);

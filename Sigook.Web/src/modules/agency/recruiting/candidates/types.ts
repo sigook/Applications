@@ -104,6 +104,7 @@ export interface CreateCandidateModel {
   phoneNumbers?: CandidatePhoneNumberModel[];
   skills?: CandidateSkillModel[];
   fileName?: string | null;
+  agencyId?: string | null;
 }
 
 // Phone number payload for POST /api/agency/recruiting/candidates/{id}/PhoneNumbers.

@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { flushPromises } from '@vue/test-utils';
+import { createPinia, setActivePinia, type Pinia } from 'pinia';
 import CreateCandidate from '@/modules/agency/recruiting/candidates/components/CreateCandidate.vue';
 import { createAgencyCandidate } from '@/modules/agency/recruiting/candidates/api';
 import { getGenders, getSources } from '@/shared/api/catalogApi';
 import { showAlertError, showAlertSuccess } from '@/shared/utils/toast';
 import { mountWithPlugins } from '@/testing/mountWithPlugins';
+import { useAgencyStore } from '@/modules/agency/store';
 import type { CatalogItem, City, LocationModel } from '@/shared/types/common';
 
 const { validateAddress } = vi.hoisted(() => ({ validateAddress: vi.fn<() => Promise<boolean>>() }));
@@ -33,8 +35,10 @@ const indeed: CatalogItem = { id: 's1', value: 'Indeed' };
 const toronto: City = { id: 'to', value: 'Toronto', province: { id: 'on', value: 'Ontario' } };
 const resume = new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' });
 
+let pinia: Pinia;
+
 async function setup() {
-  const wrapper = mountWithPlugins(CreateCandidate);
+  const wrapper = mountWithPlugins(CreateCandidate, { global: { plugins: [pinia] } });
   await flushPromises();
   return wrapper;
 }
@@ -81,6 +85,9 @@ async function submit(wrapper: Wrapper) {
 }
 
 beforeEach(() => {
+  pinia = createPinia();
+  setActivePinia(pinia);
+  useAgencyStore().setAgencies([{ id: 'agency-1', name: 'Covenant' }]);
   validateAddress.mockResolvedValue(true);
   vi.mocked(getGenders).mockResolvedValue([male]);
   vi.mocked(getSources).mockResolvedValue([indeed]);
@@ -169,6 +176,7 @@ describe('CreateCandidate', () => {
       hasVehicle: true,
       residencyStatus: 'Student',
       fileName: expect.stringMatching(/^Resume_[0-9a-f]{32}\.pdf$/) as string,
+      agencyId: 'agency-1',
     }, resume);
     expect(showAlertSuccess).toHaveBeenCalledWith('Created');
   });
@@ -185,6 +193,45 @@ describe('CreateCandidate', () => {
       expect.objectContaining({ postalCode: undefined, city: null, skills: [], gender: null, hasVehicle: false, residencyStatus: null, fileName: null }),
       null,
     ]);
+  });
+
+  it('hides the agency select when the user has a single agency', async () => {
+    const wrapper = await setup();
+
+    expect(wrapper.find('select[name="agency"]').exists()).toBe(false);
+  });
+
+  it('creates the candidate in the selected agency', async () => {
+    useAgencyStore().setAgencies([{ id: 'agency-1', name: 'Covenant' }, { id: 'agency-2', name: 'Sigook' }]);
+    vi.mocked(createAgencyCandidate).mockResolvedValue({ id: 'cand-1' });
+    const wrapper = await setup();
+    const agencySelect = selects(wrapper)[1];
+    expect(agencySelect.findAll('option').map((o) => o.text())).toEqual(['Covenant', 'Sigook']);
+    expect(agencySelect.props('modelValue')).toBe('agency-1');
+
+    await fillBasic(wrapper);
+    agencySelect.vm.$emit('update:modelValue', 'agency-2');
+    await nextTick();
+    await next(wrapper);
+    await submit(wrapper);
+
+    await vi.waitFor(() => { expect(createAgencyCandidate).toHaveBeenCalledOnce(); });
+    expect(vi.mocked(createAgencyCandidate).mock.calls[0][0]).toEqual(expect.objectContaining({ agencyId: 'agency-2' }));
+  });
+
+  it('selects the first agency once the agencies arrive', async () => {
+    useAgencyStore().setAgencies([]);
+    vi.mocked(createAgencyCandidate).mockResolvedValue({ id: 'cand-1' });
+    const wrapper = await setup();
+    useAgencyStore().setAgencies([{ id: 'agency-3', name: 'Late' }]);
+    await nextTick();
+
+    await fillBasic(wrapper);
+    await next(wrapper);
+    await submit(wrapper);
+
+    await vi.waitFor(() => { expect(createAgencyCandidate).toHaveBeenCalledOnce(); });
+    expect(vi.mocked(createAgencyCandidate).mock.calls[0][0]).toEqual(expect.objectContaining({ agencyId: 'agency-3' }));
   });
 
   it('goes back to the basic step when the phone is no longer valid', async () => {

@@ -49,9 +49,9 @@ Each environment keeps its own token file.
 | `resolve_city` | `GET location/province/{CA\|USA}`, `GET location/city/{provinceId}` | City id by name + state; accent/case-insensitive, suggests alternatives |
 | `list_sources` / `list_genders` / `list_skills` | `GET catalog/source`, `GET catalog/gender`, `GET catalog/skills` | Catalog ids and the skill vocabulary |
 | `find_candidates` | `GET agency/recruiting/candidates?Name=&Phone=` | Duplicate check |
-| `import_candidate` | all of the below, in one call | One row = one call: normalizes the phone, duplicate check by phone, city + source + request lookups (cached in `CatalogCache`), create with resume, apply to request, note. Reports each step so the harness retries only what failed |
+| `import_candidate` | all of the below, in one call | One row = one call: normalizes the phone, duplicate check by phone, city + source + request lookups (cached in `CatalogCache`), create with resume in the request's agency (`agencyId` of the request; the signed-in person's default agency without request), apply to request, note. Reports each step so the harness retries only what failed |
 | `import_candidates` | same as `import_candidate` | Up to 25 rows per call, 4 at a time (`runGrouped`); rows with the same normalized phone run sequentially so the second finds the first. One result per row with its `row` index plus counts (created, existed, failed, incomplete). A thrown error fails only that row with `step: "error"` |
-| `create_candidate` | `POST agency/recruiting/candidates` (multipart `data` + resume) | Candidate with optional resume |
+| `create_candidate` | `POST agency/recruiting/candidates` (multipart `data` + resume) | Candidate with optional resume; optional `agencyId` (the request's, from `find_request`), else the signed-in person's default agency |
 | `add_candidate_document` | `POST .../candidates/{id}/documents` | Extra recruiting file (another resume, cover letter). Does not count for compliance: compliance documents only go to workers |
 | `add_candidate_note` | `POST .../candidates/{id}/notes` | Free text |
 | `resolve_cities` | same as `resolve_city` | Up to 30 cities of one country in one call → `resolved` ids + `unresolved` with alternatives |

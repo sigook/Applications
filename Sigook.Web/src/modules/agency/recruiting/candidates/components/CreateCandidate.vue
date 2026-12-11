@@ -40,6 +40,16 @@
                 </b-select>
               </b-field>
             </div>
+            <div v-if="agencies.length > 1" class="column is-12">
+              <b-field>
+                <template #label>
+                  Agency <span class="has-text-danger">*</span>
+                </template>
+                <b-select v-model="agencyId" name="agency" expanded>
+                  <option v-for="agency in agencies" :key="agency.id" :value="agency.id">{{ agency.name }}</option>
+                </b-select>
+              </b-field>
+            </div>
             <div class="column is-12 mt-5">
               <b-field class="file is-primary" :class="{ 'has-name': !!file }">
                 <b-upload v-model="file" class="file-label" accept=".pdf,.doc,.docx" rounded>
@@ -106,6 +116,7 @@ import { generateFileName } from "@/shared/utils/fileNaming";
 import { getGenders, getSources } from "@/shared/api/catalogApi";
 import { residencyList } from "@/shared/constants/catalog";
 import { createAgencyCandidate } from "@/modules/agency/recruiting/candidates/api";
+import { useAgencyStore } from '@/modules/agency/store';
 import type { CreateCandidateModel } from '@/modules/agency/recruiting/candidates/types';
 import type { Source, Gender, LocationModel } from "@/shared/types/common";
 
@@ -139,6 +150,13 @@ const errors = computed(() => {
 function markInteracted(fields: string[]) {
   for (const f of fields) interacted[f] = true;
 }
+
+const agencyStore = useAgencyStore();
+const agencies = computed(() => agencyStore.agencies);
+const agencyId = ref<string | null>(agencies.value.at(0)?.id ?? null);
+watch(agencies, (list) => {
+  if (!agencyId.value) agencyId.value = list.at(0)?.id ?? null;
+});
 
 const activeStep = ref(0);
 const isLoading = ref(false);
@@ -222,6 +240,7 @@ async function submitCandidate(values: Pick<CreateCandidateModel, 'name' | 'emai
     hasVehicle: candidate.hasVehicle,
     residencyStatus: candidate.residencyStatus,
     fileName: file.value ? generateFileName('Resume', file.value.name) : null,
+    agencyId: agencyId.value,
   };
   try {
     await createAgencyCandidate(payload, file.value);
