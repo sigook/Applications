@@ -22,6 +22,27 @@ public class DeductionsRepositoryTest
         _sut = new DeductionsRepository(_context);
     }
 
+    [Theory]
+    [InlineData(2026, 0.0163)]
+    [InlineData(2027, 0.0164)]
+    [InlineData(2030, 0.0164)]
+    public async Task GetEiRate_Uses_The_Rate_Of_The_Year_Or_The_Latest_Before_It(int year, double expected)
+    {
+        await _context.EiRates.AddRangeAsync(new EiRate(2026, 0.0163m, 68900m, 1123.07m), new EiRate(2027, 0.0164m, 70800m, 1161.12m));
+        await _context.SaveChangesAsync();
+
+        Assert.Equal((decimal)expected, await _sut.GetEiRate(year));
+    }
+
+    [Fact]
+    public async Task GetEiRate_Is_Zero_Before_The_First_Stored_Year()
+    {
+        await _context.EiRates.AddAsync(new EiRate(2026, 0.0163m, 68900m, 1123.07m));
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(0m, await _sut.GetEiRate(2024));
+    }
+
     [Fact]
     public async Task ImportCpp_Keeps_The_Previous_Year_And_Drops_The_Older_Ones()
     {

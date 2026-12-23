@@ -16,6 +16,7 @@
       <LandingHeader />
       <router-view />
       <LandingFooter />
+      <LandingChatWidget v-if="chatEnabled" />
     </div>
     <div v-else class="web-layout">
       <header class="web-layout__bar">
@@ -41,6 +42,7 @@ import LandingHeader from '@/modules/landing/layout/Header.vue';
 import LandingFooter from '@/modules/landing/layout/Footer.vue';
 import LandingBackground from '@/modules/landing/layout/GlobalBackground.vue';
 import AppVersionToast from '@/modules/landing/layout/AppVersionToast.vue';
+import LandingChatWidget from '@/modules/landing/layout/ChatWidget.vue';
 
 const route = useRoute();
 const appStore = useAppStore();
@@ -48,6 +50,7 @@ const securityStore = useSecurityStore();
 
 const isANewVersion = ref(false);
 const isLogged = ref(false);
+const chatEnabled = import.meta.env.VUE_APP_CHAT_ENABLED === 'true';
 
 const isCallback = computed(() => route.name === 'callback' || route.meta.layout === 'auth');
 const isAuthPending = computed(() => !!route.meta.requiresAuth);

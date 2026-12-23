@@ -24,9 +24,15 @@ public class DeductionImportService(
     private const int MinimumCppBrackets = 1000;
     private const int MinimumTaxBrackets = 200;
     private const decimal CppBracketStep = 0.01m;
+    private const decimal MaximumEiRate = 0.1m;
 
     public async Task<Result<int>> ImportCppFromBlob(ImportCraTableFromBlobModel model)
     {
+        if (model.PayPeriod is not { } payPeriod)
+        {
+            return PayPeriodRequired();
+        }
+
         var table = await Read(model, parser.ParseCpp, ValidateCpp);
         if (table.IsFailure)
         {
@@ -34,13 +40,18 @@ public class DeductionImportService(
         }
 
         var deductions = table.Value
-            .Select(r => new CppDeduction(r.From, r.To, r.Cpp, model.Year, model.PayPeriod))
+            .Select(r => new CppDeduction(r.From, r.To, r.Cpp, model.Year, payPeriod))
             .ToList();
-        return Imported(await repository.ImportCpp(model.Year, model.PayPeriod, deductions, YearsKept), model, "CPP");
+        return Imported(await repository.ImportCpp(model.Year, payPeriod, deductions, YearsKept), model, "CPP");
     }
 
     public async Task<Result<int>> ImportTaxFromBlob(ImportCraTableFromBlobModel model)
     {
+        if (model.PayPeriod is not { } payPeriod)
+        {
+            return PayPeriodRequired();
+        }
+
         var table = await Read(model, parser.ParseTax, ValidateTax);
         if (table.IsFailure)
         {
@@ -51,10 +62,39 @@ public class DeductionImportService(
             .Select(r => new TaxDeduction(r.From, r.To,
                 r.ClaimCodes[0], r.ClaimCodes[1], r.ClaimCodes[2], r.ClaimCodes[3], r.ClaimCodes[4], r.ClaimCodes[5],
                 r.ClaimCodes[6], r.ClaimCodes[7], r.ClaimCodes[8], r.ClaimCodes[9], r.ClaimCodes[10],
-                model.Year, model.PayPeriod, r.TaxType))
+                model.Year, payPeriod, r.TaxType))
             .ToList();
-        return Imported(await repository.ImportTax(model.Year, model.PayPeriod, deductions, YearsKept), model, "income tax");
+        return Imported(await repository.ImportTax(model.Year, payPeriod, deductions, YearsKept), model, "income tax");
     }
+
+    public async Task<Result<int>> ImportEiFromBlob(ImportCraTableFromBlobModel model)
+    {
+        var table = await Read(model, ReadEi, rows => ValidateEi(rows, model.Year));
+        if (table.IsFailure)
+        {
+            return Result.Fail<int>(table.Errors);
+        }
+
+        var row = table.Value[0];
+        var stored = await repository.GetEiRateOf(model.Year);
+        if (stored is null)
+        {
+            await repository.Create(new EiRate(model.Year, row.Rate, row.MaximumInsurableEarnings, row.MaximumAnnualPremium));
+        }
+        else
+        {
+            stored.Update(row.Rate, row.MaximumInsurableEarnings, row.MaximumAnnualPremium);
+            repository.Update(stored);
+        }
+        await repository.SaveChangesAsync();
+
+        logger.LogInformation("Imported the {Year} EI premium rate {Rate} from {BlobName}", model.Year, row.Rate, model.BlobName);
+        return Result.Ok(1);
+    }
+
+    private IReadOnlyList<EiRow> ReadEi(byte[] pdf) => parser.ParseEi(pdf) is { } row ? [row] : [];
+
+    private static Result<int> PayPeriodRequired() => Result.Fail<int>("The pay period is required for this table");
 
     private async Task<Result<IReadOnlyList<TRow>>> Read<TRow>(
         ImportCraTableFromBlobModel model,
@@ -100,6 +140,33 @@ public class DeductionImportService(
             "Imported {Rows} {PayPeriod} {Table} brackets for {Year} from {BlobName}, keeping the last {YearsKept} years",
             inserted, model.PayPeriod, table, model.Year, model.BlobName, YearsKept);
         return Result.Ok(inserted);
+    }
+
+    private static Result ValidateEi(IReadOnlyList<EiRow> rows, int year)
+    {
+        if (rows.Count == 0)
+        {
+            return Result.Fail("The EI premium rate and maximums were not found in the file");
+        }
+
+        var row = rows[0];
+        if (row.Year != year)
+        {
+            return Result.Fail($"The file holds the {row.Year} EI premium rate, not the {year} one");
+        }
+        if (row.Rate <= decimal.Zero || row.Rate >= MaximumEiRate)
+        {
+            return Result.Fail($"The EI premium rate {row.Rate:P2} is out of range");
+        }
+        if (row.MaximumInsurableEarnings <= decimal.Zero || row.MaximumAnnualPremium <= decimal.Zero)
+        {
+            return Result.Fail("The EI maximums must be greater than zero");
+        }
+        if (decimal.Round(row.MaximumInsurableEarnings * row.Rate, 2) != row.MaximumAnnualPremium)
+        {
+            return Result.Fail($"The EI maximum premium {row.MaximumAnnualPremium.ToAmount()} does not match {row.MaximumInsurableEarnings.ToAmount()} at {row.Rate:P2}");
+        }
+        return Result.Ok();
     }
 
     /// <summary>

@@ -5,16 +5,19 @@ namespace Covenant.Infrastructure.Extensions;
 
 public static class PaginatedListExtensions
 {
-    public static async Task<PaginatedList<T>> ToPaginatedList<T>(this IQueryable<T> source, Pagination pagination)
+    extension<T>(IQueryable<T> source)
     {
-        var count = await source.CountAsync();
-        var items = await source.Skip((pagination.PageIndex - 1) * pagination.PageSize).Take(pagination.PageSize).ToListAsync();
-        return new PaginatedList<T>
+        public async Task<PaginatedList<T>> ToPaginatedList(Pagination pagination)
         {
-            PageIndex = pagination.PageIndex,
-            TotalPages = (int)Math.Ceiling(count / (double)pagination.PageSize),
-            Items = items,
-            TotalItems = count
-        };
+            var count = await source.CountAsync();
+            var items = await source.Skip((pagination.PageIndex - 1) * pagination.PageSize).Take(pagination.PageSize).ToListAsync();
+            return new PaginatedList<T>
+            {
+                PageIndex = pagination.PageIndex,
+                TotalPages = (int)Math.Ceiling(count / (double)pagination.PageSize),
+                Items = items,
+                TotalItems = count
+            };
+        }
     }
 }

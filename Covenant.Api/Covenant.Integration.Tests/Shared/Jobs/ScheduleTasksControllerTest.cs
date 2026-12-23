@@ -1,6 +1,8 @@
 using Covenant.Api.Controllers.Shared.Jobs;
 using Covenant.Common.Configuration;
 using Covenant.Common.Constants;
+using Covenant.Common.Entities.Chats;
+using Covenant.Common.Enums;
 using Covenant.Common.Interfaces;
 using Covenant.Common.Interfaces.Storage;
 using Covenant.Common.Repositories.Requests;
@@ -30,6 +32,7 @@ public class ScheduleTasksControllerTest(CustomWebApplicationFactory<ScheduleTas
     [InlineData("NotificationSinExpiration")]
     [InlineData("WarnLicensesExpiration")]
     [InlineData("MarkOverdueInvoices")]
+    [InlineData("DeleteExpiredChats")]
     public async Task Execute(string action)
     {
         using HttpClient client = _factory.CreateClient();
@@ -40,10 +43,41 @@ public class ScheduleTasksControllerTest(CustomWebApplicationFactory<ScheduleTas
         response.EnsureSuccessStatusCode();
     }
 
+    [Fact]
+    public async Task DeleteExpiredChats_DeletesOnlyConversationsPastTheirRetention()
+    {
+        var now = DateTime.Now;
+        var abandonedOld = ChatConversation.Start(ChatSite.Covenant, now.AddDays(-31));
+        var abandonedRecent = ChatConversation.Start(ChatSite.Covenant, now.AddDays(-29));
+        var appliedOld = ChatConversation.Start(ChatSite.Covenant, now.AddDays(-91));
+        appliedOld.MarkCandidateSubmitted(now.AddDays(-91));
+        var leadRecent = ChatConversation.Start(ChatSite.Covenant, now.AddDays(-31));
+        leadRecent.MarkCompanyLeadSubmitted(now.AddDays(-31));
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var seed = scope.ServiceProvider.GetRequiredService<CovenantContext>();
+            seed.ChatConversations.AddRange(abandonedOld, abandonedRecent, appliedOld, leadRecent);
+            seed.ChatMessages.Add(abandonedOld.AddMessage(ChatRole.User, "Hello", now.AddDays(-31)));
+            await seed.SaveChangesAsync();
+        }
+        using HttpClient client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add(TestAuthenticationHandler.SubHeader, Startup.FunctionsClientId);
+
+        var response = await client.PostAsync($"{ScheduleTasksController.RouteName}/DeleteExpiredChats", new StringContent(""));
+
+        response.EnsureSuccessStatusCode();
+        var context = _factory.Services.GetRequiredService<CovenantContext>();
+        var ids = new[] { abandonedOld.Id, abandonedRecent.Id, appliedOld.Id, leadRecent.Id };
+        var left = await context.ChatConversations.AsNoTracking().Where(c => ids.Contains(c.Id)).Select(c => c.Id).ToListAsync();
+        Assert.Equal(new[] { abandonedRecent.Id, leadRecent.Id }.Order(), left.Order());
+        Assert.False(await context.ChatMessages.AsNoTracking().AnyAsync(m => m.ChatConversationId == abandonedOld.Id));
+    }
+
     [Theory]
     [InlineData("NotificationSinExpiration")]
     [InlineData("WarnLicensesExpiration")]
     [InlineData("MarkOverdueInvoices")]
+    [InlineData("DeleteExpiredChats")]
     public async Task CallerThatIsNotTheFunctionsClient_ReturnsForbidden(string action)
     {
         using HttpClient client = _factory.CreateClient();

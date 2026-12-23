@@ -12,6 +12,7 @@
 | [REQUEST_STATE_MANAGEMENT.md](./business/REQUEST_STATE_MANAGEMENT.md) | Request lifecycle and state transitions |
 | [ROLES_PERMISSIONS.md](./business/ROLES_PERMISSIONS.md) | The 7 roles, role groups, sales data scoping, user creation rules |
 | [SALES_MODULE.md](./business/SALES_MODULE.md) | Sales module: clients, interactions, deals (catalogs + lifecycle), ownership rule, dashboard KPIs |
+| [CHATBOT.md](./business/CHATBOT.md) | Website assistant: visitor flows, client recognition, limits, retention, models, switches |
 
 ## Technical
 

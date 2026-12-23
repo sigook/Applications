@@ -2,7 +2,7 @@ using Covenant.Common.Enums;
 
 namespace Covenant.Common.Models.Website;
 
-public class ContactDto
+public class ContactDto : ICaptchaPayload
 {
     public string Title { get; set; }
     public string Name { get; set; }

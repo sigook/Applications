@@ -101,6 +101,89 @@ public class DeductionImportServiceTest
     }
 
     [Fact]
+    public async Task Rejects_A_Cpp_Or_Tax_Table_Without_A_Pay_Period()
+    {
+        var model = new ImportCraTableFromBlobModel { BlobName = CraTableFixture.CppWeeklyBlobName, Year = 2026 };
+
+        Assert.True((await _sut.ImportCppFromBlob(model)).IsFailure);
+        Assert.True((await _sut.ImportTaxFromBlob(model)).IsFailure);
+        _container.Verify(c => c.Download(It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Creates_The_Ei_Rate_Of_A_New_Year()
+    {
+        await GivenTheBlobIs(CraTableFixture.EiBlobName, CraTableFixture.EiPath);
+        EiRate created = null;
+        _repository.Setup(r => r.Create(It.IsAny<EiRate>())).Callback<EiRate>(rate => created = rate).Returns(Task.CompletedTask);
+
+        var result = await _sut.ImportEiFromBlob(EiModel());
+
+        Assert.True(result.IsSuccess, result.StringErrors);
+        Assert.Equal(2027, created.Year);
+        Assert.Equal(0.0164m, created.Rate);
+        Assert.Equal(70800m, created.MaximumInsurableEarnings);
+        Assert.Equal(1161.12m, created.MaximumAnnualPremium);
+        _repository.Verify(r => r.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Replaces_The_Ei_Rate_Of_A_Year_Already_Stored()
+    {
+        await GivenTheBlobIs(CraTableFixture.EiBlobName, CraTableFixture.EiPath);
+        var stored = new EiRate(2027, 0.0150m, 60000m, 900m);
+        _repository.Setup(r => r.GetEiRateOf(2027)).ReturnsAsync(stored);
+
+        var result = await _sut.ImportEiFromBlob(EiModel());
+
+        Assert.True(result.IsSuccess, result.StringErrors);
+        Assert.Equal(0.0164m, stored.Rate);
+        Assert.Equal(1161.12m, stored.MaximumAnnualPremium);
+        _repository.Verify(r => r.Create(It.IsAny<EiRate>()), Times.Never);
+        _repository.Verify(r => r.SaveChangesAsync(), Times.Once);
+    }
+
+    [Fact]
+    public async Task Rejects_An_Ei_File_Of_Another_Year()
+    {
+        await GivenTheBlobIs(CraTableFixture.EiBlobName, CraTableFixture.EiPath);
+
+        var result = await _sut.ImportEiFromBlob(EiModel(2026));
+
+        Assert.True(result.IsFailure);
+        VerifyNoEiRateWasStored();
+    }
+
+    [Fact]
+    public async Task Rejects_A_Pdf_Without_The_Ei_Rate()
+    {
+        await GivenTheBlobIs(CraTableFixture.EiBlobName, CraTableFixture.TaxMonthlyPath);
+
+        var result = await _sut.ImportEiFromBlob(EiModel());
+
+        Assert.True(result.IsFailure);
+        VerifyNoEiRateWasStored();
+    }
+
+    [Theory]
+    [InlineData(0, 70800, 0.01)]
+    [InlineData(0.2, 70800, 14160)]
+    [InlineData(0.0164, 0, 0)]
+    [InlineData(0.0164, 70800, 1000)]
+    public async Task Rejects_Ei_Values_That_Do_Not_Add_Up(double rate, double maximumEarnings, double maximumPremium)
+    {
+        var parser = new Mock<ICraPdfParser>();
+        parser.Setup(p => p.ParseEi(It.IsAny<byte[]>()))
+            .Returns(new EiRow(2027, (decimal)rate, (decimal)maximumEarnings, (decimal)maximumPremium));
+        GivenTheBlobIs(CraTableFixture.EiBlobName, Encoding.UTF8.GetBytes("%PDF"));
+
+        var result = await Service(parser.Object).ImportEiFromBlob(EiModel());
+
+        Assert.True(result.IsFailure);
+        VerifyNoEiRateWasStored();
+    }
+
+    [Fact]
     public async Task Fails_When_The_Blob_Is_Missing()
     {
         _container.Setup(c => c.Download(CraTableFixture.CppWeeklyBlobName)).ReturnsAsync((byte[])null);
@@ -308,6 +391,12 @@ public class DeductionImportServiceTest
         _repository.Verify(r => r.ImportTax(It.IsAny<int>(), It.IsAny<PayPeriod>(), It.IsAny<IReadOnlyList<TaxDeduction>>(), It.IsAny<int>()), Times.Never);
     }
 
+    private void VerifyNoEiRateWasStored()
+    {
+        _repository.Verify(r => r.Create(It.IsAny<EiRate>()), Times.Never);
+        _repository.Verify(r => r.SaveChangesAsync(), Times.Never);
+    }
+
     private static TaxRow WithClaimCode(TaxRow row, int claimCode, decimal? amount)
     {
         var claimCodes = row.ClaimCodes.ToArray();
@@ -332,6 +421,9 @@ public class DeductionImportServiceTest
 
     private static ImportCraTableFromBlobModel CppModel() =>
         new() { BlobName = CraTableFixture.CppWeeklyBlobName, PayPeriod = PayPeriod.Weekly, Year = 2026 };
+
+    private static ImportCraTableFromBlobModel EiModel(int year = 2027) =>
+        new() { BlobName = CraTableFixture.EiBlobName, Year = year };
 
     private static ImportCraTableFromBlobModel TaxModel() =>
         new() { BlobName = CraTableFixture.TaxMonthlyBlobName, PayPeriod = PayPeriod.Monthly, Year = 2026 };

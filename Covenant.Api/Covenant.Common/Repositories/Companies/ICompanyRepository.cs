@@ -61,5 +61,8 @@ public interface ICompanyRepository : IBaseRepository
     Task<List<BaseModel<Guid>>> GetCompaniesList(IEnumerable<Guid> agencyIds, string searchTerm);
     Task<CompanyDeletionCheckModel> GetDeletionCheck(Guid companyProfileId);
     Task<List<Guid>> GetCompanyUserIds(Guid companyProfileId);
+    Task<List<CompanyEmailMatchModel>> FindCompaniesByEmail(string email);
+    Task<List<CompanyEmailMatchModel>> FindCompaniesByEmailDomain(string domain);
+    Task<List<CompanyEmailMatchModel>> FindCompaniesByName(string name);
     Task DeleteCompanyProfile(Guid companyProfileId);
 }

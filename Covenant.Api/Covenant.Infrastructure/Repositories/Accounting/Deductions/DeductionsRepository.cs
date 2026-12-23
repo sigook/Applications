@@ -46,6 +46,16 @@ public class DeductionsRepository(CovenantContext context) : BaseRepository<Cove
         return Import(rows, w => w.PayPeriod == payPeriod && (w.Year == year || w.Year < oldestYearKept));
     }
 
+    public async Task<decimal> GetEiRate(int year) =>
+        await Context.EiRates
+            .Where(r => r.Year <= year)
+            .OrderByDescending(r => r.Year)
+            .Select(r => (decimal?)r.Rate)
+            .FirstOrDefaultAsync() ?? decimal.Zero;
+
+    public Task<EiRate> GetEiRateOf(int year) =>
+        Context.EiRates.SingleOrDefaultAsync(r => r.Year == year);
+
     private async Task<int> Import<TDeduction>(IReadOnlyList<TDeduction> rows, Expression<Func<TDeduction, bool>> replaced)
         where TDeduction : class
     {

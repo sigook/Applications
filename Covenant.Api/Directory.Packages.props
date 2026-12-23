@@ -6,6 +6,8 @@
 	</PropertyGroup>
 
 	<ItemGroup>
+		<PackageVersion Include="Anthropic" Version="13.20.0" />
+		<PackageVersion Include="Anthropic.Foundry" Version="1.0.2" />
 		<PackageVersion Include="Asp.Versioning.Mvc" Version="8.1.0" />
 		<PackageVersion Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.5.2" />
 		<PackageVersion Include="Azure.Identity" Version="1.21.0" />

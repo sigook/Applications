@@ -460,7 +460,8 @@ Row-per-earnings-range lookup tables loaded from CRA data, consolidated into two
 `CppDeduction` (table `CppDeductions`) and `TaxDeduction` (table `TaxDeductions`). Both carry a
 `PayPeriod` discriminator (`Weekly`, `BiWeekly`, `SemiMonthly`, `Monthly`); `TaxDeduction` adds
 `TaxType` (`Federal`, `Provincial`). Deductions are **range lookups by earnings/year, not
-formulas**; EI is the only computed one. Non-unique lookup indexes: `CppDeduction`
+formulas**; EI is the only computed one, with the rate of the year from `EiRate` (table `EiRates`,
+key `Year`, plus `Rate`, `MaximumInsurableEarnings`, `MaximumAnnualPremium`; seeded 2025 and 2026). Non-unique lookup indexes: `CppDeduction`
 `(Year, PayPeriod, From, To)`, `TaxDeduction` `(Year, PayPeriod, TaxType, From, To)`.
 `TaxDeduction`'s `Cc0`–`Cc10` claim-code columns are selected by
 `WorkerProfileTaxCategory.FederalCategory`/`ProvincialCategory` (`TaxCategory` enum,

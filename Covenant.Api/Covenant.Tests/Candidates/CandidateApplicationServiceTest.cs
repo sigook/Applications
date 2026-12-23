@@ -86,6 +86,20 @@ public class CandidateApplicationServiceTest
 
     private static MemoryStream Resume(int length = 10) => new(new byte[length]);
 
+    [Fact]
+    public async Task SubmitStoredApplication_PublishesTheCandidateKeepingTheStoredResume()
+    {
+        var candidate = Message();
+        candidate.FileName = "stored.pdf";
+
+        var result = await _sut.SubmitStoredApplication(candidate);
+
+        Assert.True(result);
+        Assert.Equal("stored.pdf", candidate.FileName);
+        _filesContainer.Verify(f => f.UploadAsync(It.IsAny<Stream>(), It.IsAny<string>()), Times.Never);
+        _publisher.Verify(p => p.SendMessageAsync(candidate, Queue, null), Times.Once);
+    }
+
     [Theory]
     [InlineData("cv.pdf", ".pdf")]
     [InlineData("My Resume.DOCX", ".docx")]

@@ -30,7 +30,7 @@ export default mergeConfig(
         reportsDirectory: 'coverage',
         thresholds: {
           statements: 97,
-          branches: 95,
+          branches: 96,
           functions: 93,
           lines: 97,
         },

@@ -5,18 +5,21 @@ namespace Covenant.Api.Utils.Extensions;
 
 public static class ModelStateExtensions
 {
-    public static ModelStateDictionary AddErrors(this ModelStateDictionary modelState, IEnumerable<ResultError> errors)
+    extension(ModelStateDictionary modelState)
     {
-        foreach (ResultError error in errors)
+        public ModelStateDictionary AddErrors(IEnumerable<ResultError> errors)
         {
-            modelState.AddModelError(error.Key, error.Message);
+            foreach (ResultError error in errors)
+            {
+                modelState.AddModelError(error.Key, error.Message);
+            }
+            return modelState;
         }
-        return modelState;
-    }
 
-    public static ModelStateDictionary AddError(this ModelStateDictionary modelState, string error, string key = null)
-    {
-        modelState.AddModelError(key ?? string.Empty, error);
-        return modelState;
+        public ModelStateDictionary AddError(string error, string key = null)
+        {
+            modelState.AddModelError(key ?? string.Empty, error);
+            return modelState;
+        }
     }
 }

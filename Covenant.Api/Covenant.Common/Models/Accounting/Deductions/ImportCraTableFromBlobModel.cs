@@ -8,7 +8,7 @@ public class ImportCraTableFromBlobModel
     public string BlobName { get; set; }
 
     [JsonConverter(typeof(JsonStringEnumConverter))]
-    public PayPeriod PayPeriod { get; set; }
+    public PayPeriod? PayPeriod { get; set; }
 
     public int Year { get; set; }
 }

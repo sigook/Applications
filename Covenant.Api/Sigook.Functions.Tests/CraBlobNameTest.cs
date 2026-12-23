@@ -27,6 +27,19 @@ public class CraBlobNameTest
     }
 
     [Theory]
+    [InlineData("EI 2027.pdf", 2027)]
+    [InlineData("ei_2028.PDF", 2028)]
+    [InlineData("Ei-2030.pdf", 2030)]
+    public void Reads_The_Year_Of_An_Ei_File_Without_A_Pay_Period(string blobName, int year)
+    {
+        Assert.True(CraBlobName.TryParse(blobName, out var table, out var error));
+        Assert.Null(error);
+        Assert.Equal(CraTableKind.Ei, table.Kind);
+        Assert.Null(table.Import.PayPeriod);
+        Assert.Equal(year, table.Import.Year);
+    }
+
+    [Theory]
     [InlineData("")]
     [InlineData("CPP WEEKLY 2026.xlsx")]
     [InlineData("CPP WEEKLY.pdf")]
@@ -35,6 +48,8 @@ public class CraBlobNameTest
     [InlineData("CPP WEEKLY 1999.pdf")]
     [InlineData("TAX WEEKLY 1999.pdf")]
     [InlineData("tabla.pdf")]
+    [InlineData("EI WEEKLY 2027.pdf")]
+    [InlineData("EI.pdf")]
     public void Rejects_Anything_That_Does_Not_Follow_The_Convention(string blobName)
     {
         Assert.False(CraBlobName.TryParse(blobName, out var table, out var error));

@@ -31,6 +31,10 @@ public class ScheduleTasks(
     public async Task MarkOverdueInvoices(
         [TimerTrigger("0 0 1 * * *")] TimerInfo timerInfo) => await Execute(nameof(MarkOverdueInvoices));
 
+    [Function(nameof(DeleteExpiredChats))]
+    public async Task DeleteExpiredChats(
+        [TimerTrigger("0 0 2 * * *")] TimerInfo timerInfo) => await Execute(nameof(DeleteExpiredChats));
+
     private async Task Execute(string action)
     {
         logger.LogInformation("Starting scheduled task: {Action}", action);

@@ -24,7 +24,7 @@ public class CraTables(
 
     [Function(nameof(CraTableUploaded))]
     public async Task CraTableUploaded(
-        [BlobTrigger($"{CraTablesOptions.ContainerName}/{{name}}", Connection = CraTablesOptions.StorageConnectionName)] BlobClient blob,
+        [BlobTrigger($"{CraTablesOptions.ContainerName}/{{name}}", Connection = CraTablesOptions.StorageConnectionName, Source = BlobTriggerSource.EventGrid)] BlobClient blob,
         string name)
     {
         logger.LogInformation("A CRA table was uploaded: {Name}", name);
@@ -39,10 +39,10 @@ public class CraTables(
         TeamsNotificationModel message;
         try
         {
-            var apiUrl = table.Kind == CraTableKind.Cpp ? _options.CppApiUrl : _options.TaxApiUrl;
+            var (settingName, apiUrl) = _options.ApiUrlOf(table.Kind);
             if (string.IsNullOrEmpty(apiUrl))
             {
-                var setting = $"CraTables:{(table.Kind == CraTableKind.Cpp ? nameof(_options.CppApiUrl) : nameof(_options.TaxApiUrl))}";
+                var setting = $"{CraTablesOptions.SectionName}:{settingName}";
                 logger.LogError("{Setting} is not configured", setting);
                 message = TeamsNotificationModel.CreateError("API url is missing", $"{setting} is not set");
             }
@@ -58,7 +58,7 @@ public class CraTables(
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
                 logger.LogInformation("Importing the {PayPeriod} {Year} {Table} table from {Name}",
-                    table.Import.PayPeriod, table.Import.Year, table.Label, name);
+                    table.Import.PayPeriod?.ToString() ?? "yearly", table.Import.Year, table.Label, name);
                 HttpResponseMessage response = await apiClient.SendAsync(request);
                 string content = await response.Content.ReadAsStringAsync();
 
@@ -66,7 +66,9 @@ public class CraTables(
                 {
                     logger.LogInformation("The CRA table {Name} was imported with {Rows} rows", name, content);
                     message = TeamsNotificationModel.CreateSuccess($"CRA table imported: {name}",
-                        $"{content} {table.Import.PayPeriod} {table.Label} brackets were stored for {table.Import.Year}");
+                        table.Kind == CraTableKind.Ei
+                            ? $"The {table.Label} premium rate was stored for {table.Import.Year}"
+                            : $"{content} {table.Import.PayPeriod} {table.Label} brackets were stored for {table.Import.Year}");
                 }
                 else
                 {

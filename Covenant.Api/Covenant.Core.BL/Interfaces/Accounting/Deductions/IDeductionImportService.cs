@@ -8,4 +8,6 @@ public interface IDeductionImportService
     Task<Result<int>> ImportCppFromBlob(ImportCraTableFromBlobModel model);
 
     Task<Result<int>> ImportTaxFromBlob(ImportCraTableFromBlobModel model);
+
+    Task<Result<int>> ImportEiFromBlob(ImportCraTableFromBlobModel model);
 }

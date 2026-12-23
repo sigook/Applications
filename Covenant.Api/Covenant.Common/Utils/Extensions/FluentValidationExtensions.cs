@@ -5,13 +5,12 @@ namespace Covenant.Common.Utils.Extensions;
 
 public static class FluentValidationExtensions
 {
-    public static Result ToResultFailure(this ValidationResult result)
+    extension(ValidationResult result)
     {
-        return Result.Fail(result.Errors.Select(e => new ResultError(e.PropertyName, e.ErrorMessage)));
-    }
+        public Result ToResultFailure() => Result.Fail(result.ToResultErrors());
 
-    public static Result<T> ToResultFailure<T>(this ValidationResult result)
-    {
-        return Result.Fail<T>(result.Errors.Select(e => new ResultError(e.PropertyName, e.ErrorMessage)));
+        public Result<T> ToResultFailure<T>() => Result.Fail<T>(result.ToResultErrors());
+
+        private IEnumerable<ResultError> ToResultErrors() => result.Errors.Select(e => new ResultError(e.PropertyName, e.ErrorMessage));
     }
 }

@@ -10,4 +10,7 @@ public interface IDeductionsRepository : IBaseRepository
 
     Task<decimal?> GetTax(decimal earnings, int year, PayPeriod payPeriod, TaxType taxType, TaxCategory category);
     Task<int> ImportTax(int year, PayPeriod payPeriod, IReadOnlyList<TaxDeduction> rows, int yearsKept);
+
+    Task<decimal> GetEiRate(int year);
+    Task<EiRate> GetEiRateOf(int year);
 }

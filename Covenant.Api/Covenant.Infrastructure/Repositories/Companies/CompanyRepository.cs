@@ -22,6 +22,9 @@ namespace Covenant.Infrastructure.Repositories.Companies;
 
 public class CompanyRepository(CovenantContext context, IOptions<FilesConfiguration> options) : BaseRepository<CovenantContext>(context), ICompanyRepository
 {
+    private const double CompanyNameSimilarityThreshold = 0.5;
+    private const int MaxCompanyNameMatches = 5;
+
     private readonly FilesConfiguration filesConfiguration = options.Value;
 
     public Task<CompanyProfileIdsModel> GetCompanyProfileId(Expression<Func<CompanyProfile, bool>> condition) =>
@@ -745,6 +748,64 @@ public class CompanyRepository(CovenantContext context, IOptions<FilesConfigurat
     public Task<List<Guid>> GetCompanyUserIds(Guid companyProfileId) =>
         Context.CompanyUsers.Where(cu => cu.CompanyProfileId == companyProfileId)
             .Select(cu => cu.UserId).ToListAsync();
+
+    public Task<List<CompanyEmailMatchModel>> FindCompaniesByEmail(string email) =>
+        FindCompanies(address => address.ToLower() == email);
+
+    public Task<List<CompanyEmailMatchModel>> FindCompaniesByEmailDomain(string domain)
+    {
+        var suffix = $"@{domain}";
+        return FindCompanies(address => address.ToLower().EndsWith(suffix));
+    }
+
+    public async Task<List<CompanyEmailMatchModel>> FindCompaniesByName(string name)
+    {
+        if (!SearchExtensions.HasSearchTokens(name)) return [];
+        var matchesName = SearchExtensions.SearchPredicate<CompanyProfile>(name, cp => cp.FullName)
+            .Or(SearchExtensions.SimilarityPredicate<CompanyProfile>(name, CompanyNameSimilarityThreshold, cp => cp.FullName));
+        return await Context.CompanyProfiles
+            .Where(cp => cp.Active && cp.Agency.AgencyType == AgencyType.Master)
+            .Where(matchesName)
+            .OrderBy(cp => cp.FullName)
+            .ThenBy(cp => cp.Id)
+            .Take(MaxCompanyNameMatches)
+            .Select(cp => new CompanyEmailMatchModel { CompanyProfileId = cp.Id, CompanyName = cp.FullName })
+            .ToListAsync();
+    }
+
+    private async Task<List<CompanyEmailMatchModel>> FindCompanies(Expression<Func<string, bool>> matches)
+    {
+        var users = await Context.CompanyUsers
+            .Where(cu => cu.CompanyProfile.Active && cu.CompanyProfile.Agency.AgencyType == AgencyType.Master)
+            .Where(Compose<CompanyUser>(cu => cu.User.Email, matches))
+            .OrderBy(cu => cu.Id)
+            .Select(cu => new CompanyEmailMatchModel { CompanyProfileId = cu.CompanyProfileId, CompanyName = cu.CompanyProfile.FullName, CompanyUserId = cu.Id })
+            .ToListAsync();
+        var owners = await Context.CompanyProfiles
+            .Where(cp => cp.Active && cp.Agency.AgencyType == AgencyType.Master)
+            .Where(Compose<CompanyProfile>(cp => cp.Company.Email, matches))
+            .OrderBy(cp => cp.Id)
+            .Select(cp => new CompanyEmailMatchModel { CompanyProfileId = cp.Id, CompanyName = cp.FullName })
+            .ToListAsync();
+        var contacts = await Context.CompanyProfileContactPeople
+            .Where(c => c.CompanyProfile.Active && c.CompanyProfile.Agency.AgencyType == AgencyType.Master && c.Email != null)
+            .Where(Compose<CompanyProfileContactPerson>(c => c.Email, matches))
+            .OrderBy(c => c.Id)
+            .Select(c => new CompanyEmailMatchModel { CompanyProfileId = c.CompanyProfileId, CompanyName = c.CompanyProfile.FullName })
+            .ToListAsync();
+        return [.. users, .. owners, .. contacts];
+    }
+
+    private static Expression<Func<T, bool>> Compose<T>(Expression<Func<T, string>> address, Expression<Func<string, bool>> matches)
+    {
+        var body = new ParameterReplacer(matches.Parameters[0], address.Body).Visit(matches.Body);
+        return Expression.Lambda<Func<T, bool>>(body, address.Parameters);
+    }
+
+    private sealed class ParameterReplacer(ParameterExpression parameter, Expression replacement) : ExpressionVisitor
+    {
+        protected override Expression VisitParameter(ParameterExpression node) => node == parameter ? replacement : base.VisitParameter(node);
+    }
 
     public async Task DeleteCompanyProfile(Guid companyProfileId)
     {

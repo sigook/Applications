@@ -34,6 +34,7 @@ public class PayStubServiceTest
     private const decimal Cpp = 10m;
     private const decimal FederalTax = 20m;
     private const decimal ProvincialTax = 5m;
+    private const decimal EiRate = 0.0163m;
 
     private static readonly Rates Rates = Rates.DefaultRates;
     private static readonly DateTime Monday = new(2026, 03, 02);
@@ -58,6 +59,7 @@ public class PayStubServiceTest
         deductions.Setup(d => d.GetCpp(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>())).ReturnsAsync(Cpp);
         deductions.Setup(d => d.GetTax(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>(), TaxType.Federal, It.IsAny<TaxCategory>())).ReturnsAsync(FederalTax);
         deductions.Setup(d => d.GetTax(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>(), TaxType.Provincial, It.IsAny<TaxCategory>())).ReturnsAsync(ProvincialTax);
+        deductions.Setup(d => d.GetEiRate(It.IsAny<int>())).ReturnsAsync(EiRate);
 
         var calculator = new TimesheetCalculatorService(
             deductions.Object,
@@ -91,7 +93,7 @@ public class PayStubServiceTest
             Clock);
     }
 
-    private static decimal Ei(decimal totalEarnings) => decimal.Multiply(totalEarnings, Rates.EmploymentInsurance).DefaultMoneyRound();
+    private static decimal Ei(decimal totalEarnings) => decimal.Multiply(totalEarnings, EiRate).DefaultMoneyRound();
 
     private void SetupTimeSheets(Guid workerId, params TimeSheetApprovedPayrollModel[] timeSheets) =>
         _timeSheetRepository

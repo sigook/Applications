@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { mountAt } from '@/testing/mountWithPlugins'
 import { useToast } from '@/composables/useToast'
@@ -28,5 +28,19 @@ describe('App', () => {
 
     await expect.poll(() => document.head.querySelector('link[rel="canonical"]')?.getAttribute('href'))
       .toBe('https://www.covenantgroupl.com/')
+  })
+
+  it('hides the chat widget unless it is enabled', async () => {
+    const { wrapper } = await mountAt(App, '/')
+
+    expect(wrapper.find('.chat-widget').exists()).toBe(false)
+  })
+
+  it('shows the chat widget when it is enabled', async () => {
+    vi.stubEnv('VITE_CHAT_ENABLED', 'true')
+    const { wrapper } = await mountAt(App, '/')
+
+    expect(wrapper.find('.chat-widget').exists()).toBe(true)
+    vi.unstubAllEnvs()
   })
 })

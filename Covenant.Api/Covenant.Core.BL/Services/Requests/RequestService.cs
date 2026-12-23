@@ -49,6 +49,8 @@ public class RequestService(
     IRichTextSanitizer richTextSanitizer) : IRequestService
 {
 
+    public const string WebsiteChatCreatedBy = "Website chat";
+
     private void SanitizeRichText(RequestCreateModel model)
     {
         model.Description = richTextSanitizer.Sanitize(model.Description);
@@ -59,13 +61,13 @@ public class RequestService(
 
     public Task<Result<Guid>> CreateRequest(RequestCreateModel model) => CreateRequest(model, submitForReview: false);
 
-    private async Task<Result<Guid>> CreateRequest(RequestCreateModel model, bool submitForReview)
+    private async Task<Result<Guid>> CreateRequest(RequestCreateModel model, bool submitForReview, string createdBy = null)
     {
         if (model.AgencyId == Guid.Empty)
             model.AgencyId = await companyRepository.GetAgencyId(model.CompanyProfileId);
         if (currentUserService.IsSales())
             model.SalesRepresentativeId = currentUserService.GetUserId();
-        var rRequest = await MapRequest(model);
+        var rRequest = await MapRequest(model, createdBy);
         if (!rRequest) return Result.Fail<Guid>(rRequest.Errors);
         var request = rRequest.Value;
         if (submitForReview)
@@ -132,6 +134,31 @@ public class RequestService(
         }
         model.AgencyId = companyProfile.AgencyId;
         model.CompanyProfileId = companyProfile.Id;
+        ApplyCompanyRequestDefaults(model);
+        if (currentUserService.IsCompanyUser())
+            model.CompanyUserIds = [currentUserService.GetUserId()];
+        var requestId = await CreateRequest(model, submitForReview: true);
+        if (!requestId) return requestId;
+        await NotifyAgencyOfRequestToReview(requestId.Value);
+        return requestId;
+    }
+
+    public async Task<Result<Guid>> WebsiteCreateRequest(RequestCreateModel model, string note)
+    {
+        var rNote = CovenantNote.Create(note, CovenantNote.RedColor, WebsiteChatCreatedBy);
+        if (!rNote) return Result.Fail<Guid>(rNote.Errors);
+        model.AgencyId = Guid.Empty;
+        ApplyCompanyRequestDefaults(model);
+        var requestId = await CreateRequest(model, submitForReview: true, createdBy: WebsiteChatCreatedBy);
+        if (!requestId) return requestId;
+        await requestRepository.Create(new RequestNote(requestId.Value, rNote.Value));
+        await requestRepository.SaveChangesAsync();
+        await NotifyAgencyOfRequestToReview(requestId.Value);
+        return requestId;
+    }
+
+    private static void ApplyCompanyRequestDefaults(RequestCreateModel model)
+    {
         model.BillingTitle = model.JobTitle;
         model.JobCosting = null;
         model.InternalRequirements = null;
@@ -140,17 +167,14 @@ public class RequestService(
         model.UsesRunners = true;
         model.PunchCardOptionEnabled = true;
         model.HolidayIsPaid = true;
-        if (currentUserService.IsCompanyUser())
-            model.CompanyUserIds = [currentUserService.GetUserId()];
-        var requestId = await CreateRequest(model, submitForReview: true);
-        if (!requestId) return requestId;
-        var data = await notificationDataRepository.GetRequestAgencyData(requestId.Value);
-        if (data is not null)
-        {
-            var message = await razorViewToStringRenderer.RenderViewToStringAsync("/Views/Notifications/OnNewRequest/AgencyTemplate.cshtml", data);
-            await emailService.SendEmail(new EmailParams(data.AgencyEmail, $"New Request to review: {data.JobTitle}", message));
-        }
-        return requestId;
+    }
+
+    private async Task NotifyAgencyOfRequestToReview(Guid requestId)
+    {
+        var data = await notificationDataRepository.GetRequestAgencyData(requestId);
+        if (data is null) return;
+        var message = await razorViewToStringRenderer.RenderViewToStringAsync("/Views/Notifications/OnNewRequest/AgencyTemplate.cshtml", data);
+        await emailService.SendEmail(new EmailParams(data.AgencyEmail, $"New Request to review: {data.JobTitle}", message));
     }
 
     public async Task<Result> OpenRequest(Guid requestId, string finalizedBy)
@@ -390,7 +414,7 @@ public class RequestService(
         return Result.Ok();
     }
 
-    private async Task<Result<Request>> MapRequest(RequestCreateModel model)
+    private async Task<Result<Request>> MapRequest(RequestCreateModel model, string createdBy)
     {
         if (model.AgencyId == Guid.Empty)
             return Result.Fail<Request>(ValidationMessages.RequiredMsg(ApiResources.Agency));
@@ -434,7 +458,7 @@ public class RequestService(
         if (!rIsAsap) return Result.Fail<Request>(rIsAsap.Errors);
         var rUsesRunners = entity.UpdateUsesRunners(model.UsesRunners);
         if (!rUsesRunners) return Result.Fail<Request>(rUsesRunners.Errors);
-        entity.UpdateCreatedBy(currentUserService.GetNickname());
+        entity.UpdateCreatedBy(createdBy ?? currentUserService.GetNickname());
         return Result.Ok(entity);
     }
 

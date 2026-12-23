@@ -1,36 +1,35 @@
-﻿using System.Globalization;
+using System.Globalization;
 
 namespace Covenant.Common.Utils.Extensions;
 
 public static class DateExtensions
 {
-    public static int GetWeekOfYearStartSunday(this DateTime dateTime) =>
-        CultureInfo.CurrentCulture.Calendar.GetWeekOfYear(dateTime, CalendarWeekRule.FirstDay,
-            DayOfWeek.Sunday);
-
-    public static int GetNumberOfWeeksIn(this DateTime start, DateTime end)
+    extension(DateTime date)
     {
-        if (start > end) return 0;
-        if (start.Date == end.Date) return 1;
-        int weekStart = start.GetWeekOfYearStartSunday();
-        int weekEnd = end.GetWeekOfYearStartSunday();
-        if (start.Year == end.Year)
+        public int GetWeekOfYearStartSunday() =>
+            CultureInfo.CurrentCulture.Calendar.GetWeekOfYear(date, CalendarWeekRule.FirstDay, DayOfWeek.Sunday);
+
+        public int GetNumberOfWeeksIn(DateTime end)
         {
-            if (weekStart == weekEnd) return 1;
-            if (weekStart < weekEnd)
+            if (date > end) return 0;
+            if (date.Date == end.Date) return 1;
+            int weekStart = date.GetWeekOfYearStartSunday();
+            int weekEnd = end.GetWeekOfYearStartSunday();
+            if (date.Year == end.Year)
             {
-                var weeks = 0;
-                for (int i = weekStart; i <= weekEnd; i++) weeks++;
-                return weeks;
+                if (weekStart == weekEnd) return 1;
+                if (weekStart < weekEnd)
+                {
+                    var weeks = 0;
+                    for (int i = weekStart; i <= weekEnd; i++) weeks++;
+                    return weeks;
+                }
             }
+            int lastWeekOfTheYear = new DateTime(date.Year, 12, 31).GetWeekOfYearStartSunday();
+            return lastWeekOfTheYear - weekStart + weekEnd;
         }
-        int lastWeekOfTheYear = new DateTime(start.Year, 12, 31).GetWeekOfYearStartSunday();
-        return lastWeekOfTheYear - weekStart + weekEnd;
-    }
 
-    public static DateTime GetWeekEndingCurrentWeek(this DateTime date)
-    {
-        return date.DayOfWeek switch
+        public DateTime GetWeekEndingCurrentWeek() => date.DayOfWeek switch
         {
             DayOfWeek.Sunday => date.AddDays(6),
             DayOfWeek.Monday => date.AddDays(5),
@@ -41,11 +40,8 @@ public static class DateExtensions
             DayOfWeek.Saturday => date.AddDays(0),
             _ => throw new ArgumentOutOfRangeException(),
         };
-    }
 
-    public static DateTime GetPaymentDateForExternalWorkers(this DateTime date)
-    {
-        return date.DayOfWeek switch
+        public DateTime GetPaymentDateForExternalWorkers() => date.DayOfWeek switch
         {
             DayOfWeek.Sunday => date.AddDays(12),
             DayOfWeek.Monday => date.AddDays(11),
@@ -56,11 +52,8 @@ public static class DateExtensions
             DayOfWeek.Saturday => date.AddDays(6),
             _ => throw new ArgumentOutOfRangeException(),
         };
-    }
 
-    public static DateTime GetPaymentDateForInternalWorkers(this DateTime date)
-    {
-        return date.DayOfWeek switch
+        public DateTime GetPaymentDateForInternalWorkers() => date.DayOfWeek switch
         {
             DayOfWeek.Sunday => date.AddDays(5),
             DayOfWeek.Monday => date.AddDays(4),
@@ -71,45 +64,37 @@ public static class DateExtensions
             DayOfWeek.Saturday => date.AddDays(-1),
             _ => throw new ArgumentOutOfRangeException(),
         };
-    }
 
-    public static IEnumerable<DateTime> GetRangeOfDaysWorkerMustWorkToReceiveHolidayPay(this DateTime holiday)
-    {
-        DateTime oneDayAfterTheHoliday = holiday.AddDays(1);
-        TimeSpan oneDay = TimeSpan.FromDays(1);
-        DateTime oneDayBeforeTheHoliday = holiday.Subtract(oneDay);
-        return [holiday, oneDayAfterTheHoliday, oneDayBeforeTheHoliday];
-    }
+        public IEnumerable<DateTime> GetRangeOfDaysWorkerMustWorkToReceiveHolidayPay() =>
+            [date, date.AddDays(1), date.Subtract(TimeSpan.FromDays(1))];
 
-    public static DateTime GetStart(this DateTime end)
-    {
-        const int days = 7;
-        const int weeks = 4;
-        const int day = 1;
-        const int fourWeeks = days * weeks;
-        return end.Subtract(TimeSpan.FromDays(fourWeeks - day));
-    }
-
-    public static DateTime GetEnd(this DateTime holiday)
-    {
-        return holiday.DayOfWeek switch
+        public DateTime GetStart()
         {
-            DayOfWeek.Monday => holiday.Subtract(TimeSpan.FromDays(2)),
-            DayOfWeek.Tuesday => holiday.Subtract(TimeSpan.FromDays(3)),
-            DayOfWeek.Wednesday => holiday.Subtract(TimeSpan.FromDays(4)),
-            DayOfWeek.Thursday => holiday.Subtract(TimeSpan.FromDays(5)),
-            DayOfWeek.Friday => holiday.Subtract(TimeSpan.FromDays(6)),
-            DayOfWeek.Saturday => holiday.Subtract(TimeSpan.FromDays(7)),
-            DayOfWeek.Sunday => holiday.Subtract(TimeSpan.FromDays(1)),
+            const int days = 7;
+            const int weeks = 4;
+            const int day = 1;
+            const int fourWeeks = days * weeks;
+            return date.Subtract(TimeSpan.FromDays(fourWeeks - day));
+        }
+
+        public DateTime GetEnd() => date.DayOfWeek switch
+        {
+            DayOfWeek.Monday => date.Subtract(TimeSpan.FromDays(2)),
+            DayOfWeek.Tuesday => date.Subtract(TimeSpan.FromDays(3)),
+            DayOfWeek.Wednesday => date.Subtract(TimeSpan.FromDays(4)),
+            DayOfWeek.Thursday => date.Subtract(TimeSpan.FromDays(5)),
+            DayOfWeek.Friday => date.Subtract(TimeSpan.FromDays(6)),
+            DayOfWeek.Saturday => date.Subtract(TimeSpan.FromDays(7)),
+            DayOfWeek.Sunday => date.Subtract(TimeSpan.FromDays(1)),
             _ => throw new ArgumentOutOfRangeException(),
         };
+
+        public DateTime StartOfWeekSunday() => date.Date.AddDays(-(int)date.DayOfWeek);
+
+        public DateTime StartOfMonth() => new(date.Year, date.Month, 1);
+
+        public DateTime StartOfQuarter() => new(date.Year, (date.Quarter() - 1) * 3 + 1, 1);
+
+        public int Quarter() => (date.Month - 1) / 3 + 1;
     }
-
-    public static DateTime StartOfWeekSunday(this DateTime date) => date.Date.AddDays(-(int)date.DayOfWeek);
-
-    public static DateTime StartOfMonth(this DateTime date) => new(date.Year, date.Month, 1);
-
-    public static DateTime StartOfQuarter(this DateTime date) => new(date.Year, (date.Quarter() - 1) * 3 + 1, 1);
-
-    public static int Quarter(this DateTime date) => (date.Month - 1) / 3 + 1;
 }

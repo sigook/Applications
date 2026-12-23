@@ -239,6 +239,35 @@ public class CreateRequestServiceTest
         Assert.Equal(ApiResources.InvalidJobPosition, result.Errors.First().Message);
     }
 
+    [Fact]
+    public async Task WebsiteCreateRequestSubmitsItForReviewWithTheContactNote()
+    {
+        var companyUserId = Guid.NewGuid();
+        _model.CompanyProfileId = Guid.NewGuid();
+        _model.CompanyUserIds = [companyUserId];
+        _model.InternalRequirements = "Internal";
+
+        Result<Guid> result = await _sut.WebsiteCreateRequest(_model, "Created from the website chat");
+
+        Assert.True(result);
+        _requestRepository.Verify(r => r.Create(It.Is<Request>(e =>
+            e.Status == RequestStatus.PendingReview
+            && e.CreatedBy == RequestService.WebsiteChatCreatedBy
+            && e.BillingTitle == _model.JobTitle
+            && e.InternalRequirements == null)), Times.Once);
+        _requestRepository.Verify(r => r.Create(It.Is<RequestCompanyUser>(rcu => rcu.CompanyUserId == companyUserId)), Times.Once);
+        _requestRepository.Verify(r => r.Create(It.Is<RequestNote>(n => n.RequestId == result.Value)), Times.Once);
+    }
+
+    [Fact]
+    public async Task WebsiteCreateRequestWithoutNoteFailsWithoutCreatingAnything()
+    {
+        Result<Guid> result = await _sut.WebsiteCreateRequest(_model, null);
+
+        Assert.False(result);
+        _requestRepository.Verify(r => r.Create(It.IsAny<Request>()), Times.Never);
+    }
+
     private void SetupCompanyProfile()
     {
         _companyProfile.AgencyId = _agencyId;

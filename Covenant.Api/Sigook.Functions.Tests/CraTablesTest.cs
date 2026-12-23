@@ -14,10 +14,11 @@ public class CraTablesTest
 {
     private const string CppUrl = "https://api.sigook.test/api/jobs/deductions/cpp";
     private const string TaxUrl = "https://api.sigook.test/api/jobs/deductions/tax";
+    private const string EiUrl = "https://api.sigook.test/api/jobs/deductions/ei";
 
     private readonly FakeHttpClientFactory _http = new();
 
-    private CraTables Create(string cppUrl = CppUrl, string taxUrl = TaxUrl)
+    private CraTables Create(string cppUrl = CppUrl, string taxUrl = TaxUrl, string eiUrl = EiUrl)
     {
         IConfiguration configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["TeamsWebhook"] = "https://teams.test/webhook" })
@@ -27,7 +28,7 @@ public class CraTablesTest
             new FakeAccessTokenProvider(),
             NullLogger<CraTables>.Instance,
             configuration,
-            Options.Create(new CraTablesOptions { CppApiUrl = cppUrl, TaxApiUrl = taxUrl }));
+            Options.Create(new CraTablesOptions { CppApiUrl = cppUrl, TaxApiUrl = taxUrl, EiApiUrl = eiUrl }));
     }
 
     private RecordedRequest TeamsMessage => Assert.Single(_http.To(HttpClients.Teams));
@@ -53,6 +54,30 @@ public class CraTablesTest
         Assert.Equal(nameof(PayPeriod.Weekly), body.RootElement.GetProperty("payPeriod").GetString());
         Assert.Contains("CRA table imported: CPP WEEKLY 2027.pdf", TeamsMessage.Body);
         Assert.Contains("1520 Weekly CPP brackets were stored for 2027", TeamsMessage.Body);
+    }
+
+    [Fact]
+    public async Task Ei_File_Is_Imported_Through_The_Ei_Endpoint_Without_A_Pay_Period()
+    {
+        ApiReturns(HttpStatusCode.OK, "1");
+
+        await Create().CraTableUploaded(null!, "EI 2027.pdf");
+
+        RecordedRequest api = Assert.Single(_http.To(HttpClients.Api));
+        Assert.Equal(EiUrl, api.Url);
+        using JsonDocument body = JsonDocument.Parse(api.Body);
+        Assert.Equal(2027, body.RootElement.GetProperty("year").GetInt32());
+        Assert.Equal(JsonValueKind.Null, body.RootElement.GetProperty("payPeriod").ValueKind);
+        Assert.Contains("The EI premium rate was stored for 2027", TeamsMessage.Body);
+    }
+
+    [Fact]
+    public async Task Ei_File_Is_Reported_When_Its_Url_Is_Missing()
+    {
+        await Create(eiUrl: string.Empty).CraTableUploaded(null!, "EI 2027.pdf");
+
+        Assert.Empty(_http.To(HttpClients.Api));
+        Assert.Contains("CraTables:EiApiUrl is not set", TeamsMessage.Body);
     }
 
     [Fact]

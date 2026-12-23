@@ -35,6 +35,16 @@ public class DeductionsController(IDeductionImportService importService) : Contr
     public async Task<IActionResult> PostTaxBlob([FromBody] ImportCraTableFromBlobModel model) =>
         Import(await importService.ImportTaxFromBlob(model));
 
+    /// <summary>
+    /// Stores the EI premium rate and the yearly maximums of the year read from a CRA EI PDF already stored in the cra-tables container.
+    /// </summary>
+    /// <param name="model">Blob name and year of the EI premiums file; the pay period is ignored.</param>
+    [HttpPost("Ei/Blob")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> PostEiBlob([FromBody] ImportCraTableFromBlobModel model) =>
+        Import(await importService.ImportEiFromBlob(model));
+
     private IActionResult Import(Result<int> result) =>
         result ? Ok(result.Value) : BadRequest(result.Errors);
 }

@@ -7,4 +7,6 @@ public interface ICraPdfParser
     IReadOnlyList<CppRow> ParseCpp(byte[] pdf);
 
     IReadOnlyList<TaxRow> ParseTax(byte[] pdf);
+
+    EiRow? ParseEi(byte[] pdf);
 }

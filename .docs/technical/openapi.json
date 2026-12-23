@@ -3179,6 +3179,272 @@
         }
       }
     },
+    "/api/chat": {
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Starts an anonymous conversation with the website assistant.",
+        "requestBody": {
+          "description": "Website the visitor is on and their reCAPTCHA response.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Chats.StartChatModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Chats.StartChatModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Chats.StartChatModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Chats.ChatConversationModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Chats.ChatConversationModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Chats.ChatConversationModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "401": {
+            "description": "Unauthorized — authentication required"
+          },
+          "403": {
+            "description": "Forbidden — insufficient permissions"
+          }
+        }
+      }
+    },
+    "/api/chat/{conversationId}/messages": {
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Sends a visitor message and streams the assistant reply as server-sent events, each one a JSON ChatStreamEvent.",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "description": "Identifier returned when the conversation was started.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/System.Guid"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Aborts the reply when the visitor disconnects.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Chats.SendChatMessageModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Chats.SendChatMessageModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Chats.SendChatMessageModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Chats.ChatStreamEvent"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Chats.ChatStreamEvent"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "401": {
+            "description": "Unauthorized — authentication required"
+          },
+          "403": {
+            "description": "Forbidden — insufficient permissions"
+          }
+        }
+      }
+    },
+    "/api/chat/{conversationId}/resume": {
+      "post": {
+        "tags": [
+          "Chat"
+        ],
+        "summary": "Attaches the visitor's resume to the conversation and reads its details for the assistant when it is a PDF.",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "description": "Identifier returned when the conversation was started.",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/System.Guid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Chats.ChatResumeModel"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Chats.ChatResumeModel"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Covenant.Common.Models.Chats.ChatResumeModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "401": {
+            "description": "Unauthorized — authentication required"
+          },
+          "403": {
+            "description": "Forbidden — insufficient permissions"
+          }
+        }
+      }
+    },
     "/api/emailpreferences/Unsubscribe": {
       "post": {
         "tags": [
@@ -3935,6 +4201,86 @@
         }
       }
     },
+    "/api/jobs/deductions/Ei/Blob": {
+      "post": {
+        "tags": [
+          "Deductions"
+        ],
+        "summary": "Stores the EI premium rate and the yearly maximums of the year read from a CRA EI PDF already stored in the cra-tables container.",
+        "requestBody": {
+          "description": "Blob name and year of the EI premiums file; the pay period is ignored.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Accounting.Deductions.ImportCraTableFromBlobModel"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Accounting.Deductions.ImportCraTableFromBlobModel"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/Covenant.Common.Models.Accounting.Deductions.ImportCraTableFromBlobModel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/System.Int32"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/System.Int32"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/System.Int32"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Microsoft.AspNetCore.Mvc.ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "401": {
+            "description": "Unauthorized — authentication required"
+          },
+          "403": {
+            "description": "Forbidden — insufficient permissions"
+          }
+        }
+      }
+    },
     "/api/jobs/scheduletasks/NotificationSinExpiration": {
       "post": {
         "tags": [
@@ -3985,6 +4331,45 @@
           "ScheduleTasks"
         ],
         "summary": "Marks pending invoices whose payment term has expired as Due. Returns the number of invoices updated.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/System.Int32"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/System.Int32"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/System.Int32"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "401": {
+            "description": "Unauthorized — authentication required"
+          },
+          "403": {
+            "description": "Forbidden — insufficient permissions"
+          }
+        }
+      }
+    },
+    "/api/jobs/scheduletasks/DeleteExpiredChats": {
+      "post": {
+        "tags": [
+          "ScheduleTasks"
+        ],
+        "summary": "Deletes website assistant conversations past their retention period, with the resumes that never became a candidate application. Returns the number of conversations deleted.",
         "responses": {
           "200": {
             "description": "OK",
@@ -27328,6 +27713,9 @@
       "Covenant.Common.Enums.AttendanceStatus": {
         "type": "integer"
       },
+      "Covenant.Common.Enums.ChatSite": {
+        "type": "integer"
+      },
       "Covenant.Common.Enums.ClockType": {
         "type": "integer"
       },
@@ -27376,14 +27764,6 @@
       "Covenant.Common.Enums.InvoiceStatus": {
         "type": "integer"
       },
-      "Covenant.Common.Enums.PayPeriod": {
-        "enum": [
-          "Weekly",
-          "BiWeekly",
-          "SemiMonthly",
-          "Monthly"
-        ]
-      },
       "Covenant.Common.Enums.PayStubItemType": {
         "type": "integer"
       },
@@ -27425,7 +27805,14 @@
             "$ref": "#/components/schemas/System.String"
           },
           "payPeriod": {
-            "$ref": "#/components/schemas/Covenant.Common.Enums.PayPeriod"
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/System.Nullable`1[[Covenant.Common.Enums.PayPeriod, Covenant.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]"
+              }
+            ]
           },
           "year": {
             "$ref": "#/components/schemas/System.Int32"
@@ -28950,6 +29337,59 @@
       },
       "Covenant.Common.Models.Candidates.GetCandidatesSortBy": {
         "type": "integer"
+      },
+      "Covenant.Common.Models.Chats.ChatConversationModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/System.Guid"
+          }
+        }
+      },
+      "Covenant.Common.Models.Chats.ChatResumeModel": {
+        "type": "object",
+        "properties": {
+          "fileName": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "detailsRead": {
+            "$ref": "#/components/schemas/System.Boolean"
+          }
+        }
+      },
+      "Covenant.Common.Models.Chats.ChatStreamEvent": {
+        "required": [
+          "type",
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/System.String"
+          },
+          "text": {
+            "$ref": "#/components/schemas/System.String"
+          }
+        }
+      },
+      "Covenant.Common.Models.Chats.SendChatMessageModel": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "$ref": "#/components/schemas/System.String"
+          }
+        }
+      },
+      "Covenant.Common.Models.Chats.StartChatModel": {
+        "type": "object",
+        "properties": {
+          "site": {
+            "$ref": "#/components/schemas/Covenant.Common.Enums.ChatSite"
+          },
+          "captchaResponse": {
+            "$ref": "#/components/schemas/System.String"
+          }
+        }
       },
       "Covenant.Common.Models.CommentsModel": {
         "type": "object",
@@ -35970,6 +36410,15 @@
       "System.Nullable`1[[Covenant.Common.Enums.InteractionType, Covenant.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]": {
         "type": "integer"
       },
+      "System.Nullable`1[[Covenant.Common.Enums.PayPeriod, Covenant.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]": {
+        "enum": [
+          "Weekly",
+          "BiWeekly",
+          "SemiMonthly",
+          "Monthly",
+          null
+        ]
+      },
       "System.Nullable`1[[Covenant.Common.Enums.RunnerStatus, Covenant.Common, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null]]": {
         "type": "integer"
       },
@@ -36109,6 +36558,9 @@
     },
     {
       "name": "Catalog"
+    },
+    {
+      "name": "Chat"
     },
     {
       "name": "EmailPreferences"

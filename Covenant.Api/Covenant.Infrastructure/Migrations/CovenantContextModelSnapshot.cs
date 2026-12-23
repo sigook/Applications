@@ -18,7 +18,7 @@ namespace Covenant.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -49,6 +49,41 @@ namespace Covenant.Infrastructure.Migrations
                     b.HasIndex("Year", "PayPeriod", "From", "To");
 
                     b.ToTable("CppDeductions", (string)null);
+                });
+
+            modelBuilder.Entity("Covenant.Common.Entities.Accounting.Deductions.EiRate", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("MaximumAnnualPremium")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("MaximumInsurableEarnings")
+                        .HasColumnType("numeric");
+
+                    b.Property<decimal>("Rate")
+                        .HasColumnType("numeric");
+
+                    b.HasKey("Year");
+
+                    b.ToTable("EiRates", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Year = 2025,
+                            MaximumAnnualPremium = 1077.48m,
+                            MaximumInsurableEarnings = 65700m,
+                            Rate = 0.0164m
+                        },
+                        new
+                        {
+                            Year = 2026,
+                            MaximumAnnualPremium = 1123.07m,
+                            MaximumInsurableEarnings = 68900m,
+                            Rate = 0.0163m
+                        });
                 });
 
             modelBuilder.Entity("Covenant.Common.Entities.Accounting.Deductions.TaxDeduction", b =>
@@ -1053,6 +1088,70 @@ namespace Covenant.Infrastructure.Migrations
                     b.HasIndex("CandidateId");
 
                     b.ToTable("CandidateSkills", (string)null);
+                });
+
+            modelBuilder.Entity("Covenant.Common.Entities.Chats.ChatConversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CandidateSubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CompanyLeadSubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ResumeDetails")
+                        .HasColumnType("text");
+
+                    b.Property<string>("ResumeFileName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("Site")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestId");
+
+                    b.ToTable("ChatConversations", (string)null);
+                });
+
+            modelBuilder.Entity("Covenant.Common.Entities.Chats.ChatMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChatConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChatConversationId");
+
+                    b.ToTable("ChatMessages", (string)null);
                 });
 
             modelBuilder.Entity("Covenant.Common.Entities.City", b =>
@@ -3705,6 +3804,23 @@ namespace Covenant.Infrastructure.Migrations
                     b.Navigation("Candidate");
                 });
 
+            modelBuilder.Entity("Covenant.Common.Entities.Chats.ChatConversation", b =>
+                {
+                    b.HasOne("Covenant.Common.Entities.Requests.Request", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Covenant.Common.Entities.Chats.ChatMessage", b =>
+                {
+                    b.HasOne("Covenant.Common.Entities.Chats.ChatConversation", null)
+                        .WithMany("Messages")
+                        .HasForeignKey("ChatConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Covenant.Common.Entities.City", b =>
                 {
                     b.HasOne("Covenant.Common.Entities.Province", "Province")
@@ -4776,6 +4892,11 @@ namespace Covenant.Infrastructure.Migrations
                     b.Navigation("RequestApplicants");
 
                     b.Navigation("Skills");
+                });
+
+            modelBuilder.Entity("Covenant.Common.Entities.Chats.ChatConversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 
             modelBuilder.Entity("Covenant.Common.Entities.Companies.CompanyProfile", b =>

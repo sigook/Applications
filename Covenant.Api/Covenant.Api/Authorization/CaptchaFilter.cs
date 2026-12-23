@@ -24,7 +24,8 @@ public class CaptchaFilter(IHttpClientFactory httpClientFactory, IConfiguration 
     {
         var client = httpClientFactory.CreateClient();
         var secret = configuration.GetValue<string>("ReCAPTCHASecretKey");
-        var payload = context.ActionArguments["contact"] as ContactDto;
+        var payload = context.ActionArguments.Values.OfType<ICaptchaPayload>().FirstOrDefault();
+        if (payload is null) return false;
         var serializeObject = JsonSerializer.Serialize(new { secret, response = payload.CaptchaResponse });
         var content = new StringContent(serializeObject, Encoding.UTF8, MediaTypeNames.Application.Json);
         var response = await client.PostAsync($"https://www.google.com/recaptcha/api/siteverify?secret={secret}&response={payload.CaptchaResponse}", content);

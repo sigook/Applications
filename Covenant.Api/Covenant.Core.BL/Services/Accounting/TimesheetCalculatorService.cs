@@ -37,7 +37,7 @@ public class TimesheetCalculatorService(
         var cpp = await deductionsRepository.GetCpp(totalEarnings, year, payPeriod);
         cpp = workerProfileTaxCategory?.Cpp ?? cpp;
 
-        var ei = workerProfileTaxCategory?.Ei ?? decimal.Multiply(totalEarnings, rates.EmploymentInsurance).DefaultMoneyRound();
+        var ei = workerProfileTaxCategory?.Ei ?? decimal.Multiply(totalEarnings, await deductionsRepository.GetEiRate(year)).DefaultMoneyRound();
 
         var federalTax = await deductionsRepository.GetTax(totalEarnings, year, payPeriod, TaxType.Federal, federalCategory);
 

@@ -6,75 +6,64 @@ namespace Covenant.Common.Utils.Extensions;
 
 public static class PrincipalExtensions
 {
-    public static bool IsCompanyUser(this IPrincipal user) =>
-        user.IsInRole(CovenantConstants.Role.CompanyUser);
-
-    public static bool IsAgencyStaff(this IPrincipal user) =>
-        CovenantConstants.Role.AgencyStaff.Any(user.IsInRole);
-
-    public static bool IsAdmin(this IPrincipal user) =>
-        CovenantConstants.Role.AdminAccess.Any(user.IsInRole);
-
-    public static bool IsSales(this IPrincipal user) =>
-        user.IsInRole(CovenantConstants.Role.Sales);
-
-    public static bool IsSuperAdmin(this IPrincipal user) =>
-        user.IsInRole(CovenantConstants.Role.SuperAdmin);
-
-    public static string GetSubject(this ClaimsPrincipal user) =>
-        user.FindFirst(IdentityClaims.Subject)?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-
-    public static Guid GetCompanyId(this ClaimsPrincipal user)
+    extension(IPrincipal user)
     {
-        string sub = user.IsCompanyUser()
-            ? user.FindFirst(CovenantConstants.CompanyId)?.Value
-            : user.GetSubject();
-        if (string.IsNullOrEmpty(sub)) return Guid.Empty;
-        Guid.TryParse(sub, out Guid id);
-        return id;
+        public bool IsCompanyUser() => user.IsInRole(CovenantConstants.Role.CompanyUser);
+
+        public bool IsAgencyStaff() => CovenantConstants.Role.AgencyStaff.Any(user.IsInRole);
+
+        public bool IsAdmin() => CovenantConstants.Role.AdminAccess.Any(user.IsInRole);
+
+        public bool IsSales() => user.IsInRole(CovenantConstants.Role.Sales);
+
+        public bool IsSuperAdmin() => user.IsInRole(CovenantConstants.Role.SuperAdmin);
     }
 
-    public static Guid GetAgencyId(this ClaimsPrincipal user)
+    extension(ClaimsPrincipal user)
     {
-        string sub = user.IsAgencyStaff()
-            ? user.FindFirst(CovenantConstants.AgencyId)?.Value
-            : user.GetSubject();
-        if (string.IsNullOrEmpty(sub)) return Guid.Empty;
-        Guid.TryParse(sub, out Guid id);
-        return id;
-    }
+        public string GetSubject() =>
+            user.FindFirst(IdentityClaims.Subject)?.Value ?? user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-    public static List<Guid> GetAgencyIds(this ClaimsPrincipal user)
-    {
-        if (!user.IsAgencyStaff()) return [];
+        public Guid GetCompanyId() =>
+            ParseId(user.IsCompanyUser() ? user.FindFirst(CovenantConstants.CompanyId)?.Value : user.GetSubject());
 
-        var agencyIdsClaim = user.FindFirst(CovenantConstants.AgencyIds);
-        if (agencyIdsClaim is null)
+        public Guid GetAgencyId() =>
+            ParseId(user.IsAgencyStaff() ? user.FindFirst(CovenantConstants.AgencyId)?.Value : user.GetSubject());
+
+        public List<Guid> GetAgencyIds()
         {
-            var agencyId = user.GetAgencyId();
-            return agencyId != Guid.Empty ? [agencyId] : [];
+            if (!user.IsAgencyStaff()) return [];
+
+            var agencyIdsClaim = user.FindFirst(CovenantConstants.AgencyIds);
+            if (agencyIdsClaim is null)
+            {
+                var agencyId = user.GetAgencyId();
+                return agencyId != Guid.Empty ? [agencyId] : [];
+            }
+
+            return [.. agencyIdsClaim.Value
+                .Split(',', StringSplitOptions.RemoveEmptyEntries)
+                .Select(id => ParseId(id.Trim()))
+                .Where(id => id != Guid.Empty)];
         }
 
-        return [.. agencyIdsClaim.Value
-            .Split(',', StringSplitOptions.RemoveEmptyEntries)
-            .Select(id => Guid.TryParse(id.Trim(), out Guid parsedId) ? parsedId : Guid.Empty)
-            .Where(id => id != Guid.Empty)];
+        public string GetNickname() =>
+            user.FindFirst("nickname")?.Value ?? user.Identity.Name ?? user.FindFirst("name")?.Value;
+
+        public Guid GetUserId()
+        {
+            user.TryGetUserId(out Guid id);
+            return id;
+        }
+
+        public bool TryGetUserId(out Guid id)
+        {
+            id = Guid.Empty;
+            string sub = user.GetSubject();
+            if (string.IsNullOrEmpty(sub)) return false;
+            return Guid.TryParse(sub, out id);
+        }
     }
 
-    public static string GetNickname(this ClaimsPrincipal user) =>
-        user.FindFirst("nickname")?.Value ?? user.Identity.Name ?? user.FindFirst("name")?.Value;
-
-    public static Guid GetUserId(this ClaimsPrincipal user)
-    {
-        user.TryGetUserId(out Guid id);
-        return id;
-    }
-
-    public static bool TryGetUserId(this ClaimsPrincipal user, out Guid id)
-    {
-        id = Guid.Empty;
-        string sub = user.GetSubject();
-        if (string.IsNullOrEmpty(sub)) return false;
-        return Guid.TryParse(sub, out id);
-    }
+    private static Guid ParseId(string value) => Guid.TryParse(value, out Guid id) ? id : Guid.Empty;
 }

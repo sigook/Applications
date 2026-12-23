@@ -62,6 +62,12 @@ public class CandidateApplicationService(
         return Result.Ok();
     }
 
+    public async Task<Result> SubmitStoredApplication(CandidateViewModel candidate)
+    {
+        await messagePublisher.SendMessageAsync(candidate, serviceBusConfiguration.ValidateCandidateQueue);
+        return Result.Ok();
+    }
+
     public async Task ProcessApplication(CandidateViewModel message)
     {
         var outcome = await EvaluateApplication(message);

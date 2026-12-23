@@ -5,11 +5,14 @@ namespace Covenant.Infrastructure.Contexts;
 
 public static class PostgresFunctions
 {
-    public static void AddPostgresFunctions(this ModelBuilder modelBuilder)
+    extension(ModelBuilder modelBuilder)
     {
-        modelBuilder.HasDbFunction(() => get_week_start_sunday(default));
-        modelBuilder.HasDbFunction(() => unaccent_lower(default));
-        modelBuilder.HasDbFunction(() => word_similarity(default, default));
+        public void AddPostgresFunctions()
+        {
+            modelBuilder.HasDbFunction(() => get_week_start_sunday(default));
+            modelBuilder.HasDbFunction(() => unaccent_lower(default));
+            modelBuilder.HasDbFunction(() => word_similarity(default, default));
+        }
     }
 
     [DbFunction("get_week_start_sunday")]

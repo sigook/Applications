@@ -10,6 +10,7 @@
     "ScheduleTasks__ApiUrl": "https://localhost:44307/api/jobs/scheduletasks/",
     "CraTables__CppApiUrl": "https://localhost:44307/api/jobs/deductions/Cpp/Blob",
     "CraTables__TaxApiUrl": "https://localhost:44307/api/jobs/deductions/Tax/Blob",
+    "CraTables__EiApiUrl": "https://localhost:44307/api/jobs/deductions/Ei/Blob",
     "CraTablesStorage__blobServiceUri": "https://sigookfilesstaging.blob.core.windows.net",
     "CraTablesStorage__queueServiceUri": "https://sigookfilesstaging.queue.core.windows.net"
   }

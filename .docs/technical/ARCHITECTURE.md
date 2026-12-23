@@ -95,11 +95,12 @@ usecases — pure Dart), `data/` (Freezed models, local/remote datasources, repo
 
 ### Sigook.Functions (.NET 10, isolated worker, `Microsoft.Azure.Functions.Worker` 2.x)
 
-`Covenant.Api/Sigook.Functions/Functions/ScheduleTasks.cs` holds three timer triggers:
-`NotificationSinExpiration` and `WarnLicensesExpiration` (`0 0 0 * * 1-5`) and
-`MarkOverdueInvoices` (`0 0 1 * * *`, moves `Pending` invoices past their payment term to `Due`).
+`Covenant.Api/Sigook.Functions/Functions/ScheduleTasks.cs` holds four timer triggers:
+`NotificationSinExpiration` and `WarnLicensesExpiration` (`0 0 0 * * 1-5`),
+`MarkOverdueInvoices` (`0 0 1 * * *`, moves `Pending` invoices past their payment term to `Due`) and
+`DeleteExpiredChats` (`0 0 2 * * *`, deletes website assistant conversations past their retention, see `.docs/business/CHATBOT.md`).
 `Functions/CraTables.cs` holds a blob trigger, `CraTableUploaded`, on the `cra-tables` container
-(`CraTablesStorage` connection): it reads the table, the pay period and the year from the blob name
+(`CraTablesStorage` connection, `Source = BlobTriggerSource.EventGrid`): it reads the table, the pay period and the year from the blob name
 (`Utils/CraBlobName.cs`) and asks the API to import the CRA CPP or income tax table.
 
 Every function gets a client-credentials token from the API's own token endpoint
@@ -116,8 +117,20 @@ pipelines.
 The blob-trigger connection is resolved by the Functions **host**, not by the isolated worker's
 `IConfiguration`, so it can never come from Key Vault. It is declared as an **identity-based
 connection** instead of a connection string, which keeps secrets out of the repo:
-`CraTablesStorage__blobServiceUri` + `CraTablesStorage__queueServiceUri` (the polling trigger needs
-the queue endpoint too, for its internal scan queues).
+`CraTablesStorage__blobServiceUri` + `CraTablesStorage__queueServiceUri`.
+
+The trigger is fed by **Event Grid**, not by polling. `sigook-functions` runs on a Consumption (Y1)
+plan whose scale controller cannot read `sigookfiles` (`Failed to get target scaler vote`), so a
+polling blob trigger only ran when a timer happened to wake the host, minutes or hours later.
+- Event Grid subscription `cra-tables-uploaded` on the system topic of `sigookfiles`:
+  `Microsoft.Storage.BlobCreated`, subject filter `/blobServices/default/containers/cra-tables/`,
+  webhook `https://sigook-functions.azurewebsites.net/runtime/webhooks/blobs?functionName=Host.Functions.CraTableUploaded&code={blobs_extension key}`.
+- The subscription can only be created after a deploy that contains the Event Grid source: Event Grid
+  validates the webhook when it is created. If the Function App is recreated or its `blobs_extension`
+  key rotates, recreate the subscription.
+- There is no staging subscription. Locally, `func start` no longer reacts to uploads by itself:
+  POST a `Microsoft.Storage.BlobCreated` event (header `aeg-event-type: Notification`) to
+  `http://localhost:7071/runtime/webhooks/blobs?functionName=Host.Functions.CraTableUploaded`.
 
 - Locally it authenticates with `az login`; in Azure, with the Function App's managed identity.
 - Whoever runs it needs **Storage Blob Data Contributor** and **Storage Queue Data Contributor** on
@@ -208,7 +221,7 @@ prefixes are lowercase and without hyphens; action templates keep their own casi
 | Path | Route prefix | Controllers |
 |---|---|---|
 | `Controllers/Identity/` | `/connect/*`, `/Account`, `/Password`, `/External`, `/` | `AuthorizationController` (OpenIddict passthrough: `/connect/authorize`, `/connect/token`, `/connect/userinfo`, `/connect/endsession`), `AccountController` (`POST /Account/ConfirmEmail`, `/Account/CreatePassword`, `/Account/ResendConfirmationLink`; legacy email links redirect to Sigook.Web), `ExternalController` (Microsoft 365 sign-in), `PasswordController` (`POST /Password/forgot` + `/Password/reset`), `HomeController` (`/` and `/Home/InvalidUser`, both redirect to Sigook.Web). All excluded from the OpenAPI document |
-| `Controllers/Shared/` | `api/catalog`, `api/location`, `api/emailpreferences`, `api/website` | any role or anonymous: `CatalogController`, `LocationController`, `EmailPreferencesController`, `WebsiteController` (public marketing endpoints). Files are never served by the API: every environment reads them straight from its blob container through `FilesConfiguration:FilesPath`, and uploads are multipart on each domain endpoint |
+| `Controllers/Shared/` | `api/catalog`, `api/location`, `api/emailpreferences`, `api/website` | any role or anonymous: `CatalogController`, `LocationController`, `EmailPreferencesController`, `WebsiteController` (public marketing endpoints), `ChatController` (`api/chat`, anonymous website assistant: `POST` starts a conversation for a `ChatSite` (`Covenant` / `Sigook`) behind reCAPTCHA, `POST {conversationId}/messages` streams the reply as server-sent events; rate limited per IP with the `chat-start` / `chat-message` policies). Files are never served by the API: every environment reads them straight from its blob container through `FilesConfiguration:FilesPath`, and uploads are multipart on each domain endpoint |
 | `Controllers/Shared/Account/` | `api/account`, `api/usernotification` | the caller's own account, any role, bearer auth: `UserAccountController` (`GET api/account` = caller's email + name, `POST api/account/ChangeEmail`, `PATCH /identity` to deactivate; `GET api/account/GetEmail` is legacy, kept only for older installed Sigook.App builds — the current App and Sigook.Web use `GET api/account`), `UserNotificationController` (notification preferences for worker and company users only; agency staff have none) |
 | `Controllers/Shared/Jobs/` | `api/jobs/scheduletasks`, `api/jobs/deductions` | machine-to-machine, called by Sigook.Functions (Policy `Jobs`: only the Functions client's `sub` passes): `ScheduleTasksController`, `DeductionsController` (CRA table import) |
 | `Controllers/Agencies/` | `api/agency/notifications` | `NotificationsController` (sidebar bell) |
@@ -245,6 +258,7 @@ same tree.
 |---|---|
 | `Services/Agencies/` | `AgencyService` |
 | `Services/Candidates/` | `CandidateService`, `CandidateApplicationService` (website applications: `SubmitApplication` accepts the public form — resume limited to pdf/doc/docx and `MaximumFileSize`, stored under a server-generated blob name, the client `fileName` is ignored — and queues it; `ProcessApplication` consumes it from the Service Bus: validate, create candidate or applicant, Teams notice). `POST api/website/candidate` is rate limited per IP (`candidate-application` policy). Rich text saved from the portals (request description, responsibilities, requirements, internal requirements; company internal info) goes through `IRichTextSanitizer` (HtmlSanitizer) in `RequestService` / `AgencyService` before it is stored; Sigook.Web and Covenant.Web sanitize again with DOMPurify before `v-html` |
+| `Services/Chats/` | `ChatService` (website assistant: stores the conversation in `ChatConversations` / `ChatMessages`, enforces `ChatConfiguration` limits — `Enabled` kill switch, `MaxUserMessages`, `MaxMessageLength`, `MaxOutputTokens` — and streams the model reply), `Tools/` (the tools the model may call: one `IChatTool` class each, carrying its definition, its result texts and its failure message, registered in DI in the order the model sees them; `ChatToolDispatcher` finds the tool by name and turns an exception into that tool's failure message. Grouped by flow with the service that translates the visitor's input to the domain: `Tools/Companies/` = `SubmitCompanyLeadTool` + `ChatCompanyRequestService`, `Tools/Candidates/` = `SearchOpenJobsTool` + `SubmitCandidateTool` + `ChatCandidateService`; interfaces mirror it under `Interfaces/Chats/Tools/`; input parsing through `JsonInputExtensions` in Common. `submit_company_lead` validates the lead with `CompanyLeadModelValidator` and asks `ChatCompanyRequestService` whether the visitor belongs to an existing client, looking only at active companies of `AgencyType.Master` agencies: the email is looked up in company users, the company's own user and contact people; when nobody has it, by its domain, except public mailbox domains such as gmail.com; and when the domain is unknown too, by company name (words contained or trigram similarity, legal suffixes such as Inc/Ltd ignored). Several matching companies are narrowed to the ones with a location in the visitor's city; if more than one remains the tool answers the model with `WorkAddressNeeded`, so the assistant asks for the street address or postal code of the work site (optional `work_address` parameter) and calls the tool again, and the address is compared with the companies' locations. One remaining company whose role, location and exact start date can be resolved gets a request in `PendingReview` through `RequestService.WebsiteCreateRequest` — created by `Website chat`, with a note carrying the unverified contact details and how the client was recognized (email address, email domain or company name only), and the usual `New Request to review` email to the agency — and `ChatConversation.RequestId` points to it. In every other case the lead is emailed with the conversation transcript through `Views/Website/Lead/Detail.cshtml` to the notification mailbox of the conversation's site, naming the possible clients, how they were recognized and why no request was created. Both paths stamp `ChatConversation.CompanyLeadSubmittedAt`, so a conversation submits once, and the visitor gets the same answer in both, so the assistant never reveals whether a company is a client), `Prompts/ChatSystemPrompt` (system prompt). Only the visible text of each turn is stored; the tool loop runs inside the model client, which calls back into `ChatToolDispatcher`. The model is reached only through `IChatModelClient` (`Covenant.Common/Interfaces/`), implemented by `Covenant.Infrastructure/Services/Chats/FoundryChatModelClient.cs`: Claude on Microsoft Foundry (resource `ChatConfiguration:Resource`, deployment name `ChatConfiguration:ChatModel`, key in Key Vault `{env}-api--ChatConfiguration--ApiKey`) Job seekers: `ChatResumeService` (`POST api/chat/{id}/resume`, PDF/DOC/DOCX up to `FilesConfiguration:MaximumFileSize`) stores the file in the `files` container, keeps its blob name in `ChatConversation.ResumeFileName` and, for a PDF, asks `IChatModelClient.ReadResume` (`ChatConfiguration:ResumeModel`, structured output) for name, email, phone, city, skills and a summary, saved as text in `ResumeDetails` and appended to the system prompt inside `<resume>` tags as data to confirm, never as instructions; a new upload replaces the previous file. `search_open_jobs` lists up to 5 open requests through `IRequestRepository.GetAvailableRequest` (the public jobs query) filtered by title and city. `submit_candidate` goes through `ChatCandidateService`: it resolves the city by name, formats the phone, maps an optional job number to its open request and queues the same `CandidateViewModel` as the website form through `CandidateApplicationService.SubmitStoredApplication` (resume already stored), so an existing candidate or worker is never duplicated and is never disclosed; it stamps `CandidateSubmittedAt`, one application per conversation.; `ChatRetentionService` deletes conversations past `ChatConfiguration:RetentionDaysWithoutOutcome` / `RetentionDaysWithOutcome` in batches, with the resume blobs that never became a candidate application (job `DeleteExpiredChats`); `FoundryChatModelClient` logs `Chat model usage` (model, input, cache-read, cache-write and output tokens) for every model call |
 | `Services/Companies/` | `CompanyService` |
 | `Services/Locations/` | `LocationService` |
 | `Services/Notifications/` | `NotificationService` |
@@ -351,10 +365,11 @@ reached through the API. Invoice and pay stub PDFs are **cached** in their conta
 regeneration after fixing a Razor template.
 
 Payroll deductions are **DB table lookups, not formulas**: `TimesheetCalculatorService` →
-`DeductionsRepository` range lookups by earnings/year. EI is the only computed deduction.
+`DeductionsRepository` range lookups by earnings/year. EI is the only computed deduction, with the
+rate of the year from `EiRates` (`GetEiRate`, falling back to the latest earlier year).
 Import flow: a CRA PDF is uploaded to the `cra-tables` blob container → the Azure Function
 `CraTableUploaded` (blob trigger, `Covenant.Api/Sigook.Functions/Functions/CraTables.cs`) calls the
-API's `DeductionsController` (`POST api/jobs/deductions/Cpp/Blob` / `Tax/Blob`, which takes a
+API's `DeductionsController` (`POST api/jobs/deductions/Cpp/Blob` / `Tax/Blob` / `Ei/Blob`, which takes a
 blob reference) → `DeductionImportService` (uses `CraPdfParser` + `CraTablesContainer`) →
 `DeductionsRepository.ImportCpp/ImportTax(year, payPeriod, rows, yearsKept)`, keeping the last
 2 years. Reads happen only through `TimesheetCalculatorService`; there is no endpoint to read

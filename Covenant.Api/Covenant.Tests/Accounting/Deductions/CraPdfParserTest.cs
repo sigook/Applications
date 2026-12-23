@@ -82,6 +82,20 @@ public class CraPdfParserTest
         Assert.All(rows.TakeWhile(r => r.From < withheld.From), row => Assert.Null(row.ClaimCodes[10]));
     }
 
+    [Fact]
+    public void Reads_The_Ei_Premium_Rate_And_The_Yearly_Maximums()
+    {
+        var row = _sut.ParseEi(File.ReadAllBytes(CraTableFixture.EiPath));
+
+        Assert.Equal(new EiRow(2027, 0.0164m, 70800m, 1161.12m), row);
+    }
+
+    [Fact]
+    public void Finds_No_Ei_Rate_In_Another_Cra_Table()
+    {
+        Assert.Null(_sut.ParseEi(File.ReadAllBytes(CraTableFixture.TaxMonthlyPath)));
+    }
+
     private IReadOnlyList<CppRow> ParseCpp() => Parse(CraTableFixture.CppWeeklyPath, _sut.ParseCpp);
 
     private List<TaxRow> ParseTax(TaxType taxType) =>

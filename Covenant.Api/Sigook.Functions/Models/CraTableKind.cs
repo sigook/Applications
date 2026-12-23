@@ -3,5 +3,6 @@ namespace Sigook.Functions.Models;
 public enum CraTableKind
 {
     Cpp,
-    Tax
+    Tax,
+    Ei
 }

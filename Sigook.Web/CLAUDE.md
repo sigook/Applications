@@ -29,7 +29,7 @@ src/modules/<portal>/            routes.ts + store.ts + one folder per menu/feat
   agency/                        shared/ (notes/, notifications/, useModuleBase, AgencyRequests, AgencyWorkers), profile/, recruiting/{requests (+ runners/, timeSheetApi.ts), applicants, weekly-board, candidates, workers, clients}/, sales/{dashboard, clients, agencies}/ (+ sales/api.ts), accounting/{invoices, paystubs, reports}/
   company/                       requests/, invoices/, profile/
   worker/                        register/, requests/, history/, profile/
-  landing/                       pages/, components/, layout/ (Header, Footer, GlobalBackground, AppVersionToast — App.vue mounts them), data/, composables/, api.ts, types.ts
+  landing/                       pages/, components/, layout/ (Header, Footer, GlobalBackground, AppVersionToast, ChatWidget — App.vue mounts them; ChatWidget = website assistant, only with VUE_APP_CHAT_ENABLED=true), data/, composables/, api.ts, types.ts
   each feature:                  pages/ components/ api.ts types.ts + its composables/utils as plain files
 src/assets/ src/lang/            unchanged (global SCSS partials, VeeValidate rules)
 ```

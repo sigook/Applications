@@ -13,6 +13,7 @@ public interface IRequestService
     Task<Result<Guid>> CreateRequest(RequestCreateModel model);
     Task<Result<Guid>> DuplicateRequest(Guid sourceRequestId, RequestCreateModel model);
     Task<Result<Guid>> CompanyCreateRequest(RequestCreateModel model);
+    Task<Result<Guid>> WebsiteCreateRequest(RequestCreateModel model, string note);
     Task<Result> UpdateRequest(Guid requestId, RequestCreateModel model);
     Task<Result> ApproveRequest(Guid requestId, RequestCreateModel model);
     Task<Result> UpdateRequirements(Guid id, RequestUpdateRequirementsModel model);

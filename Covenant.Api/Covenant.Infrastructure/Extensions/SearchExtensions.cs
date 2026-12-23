@@ -25,11 +25,17 @@ public static class SearchExtensions
 
     private static readonly Expression Functions = Expression.Property(null, typeof(EF), nameof(EF.Functions));
 
-    public static IQueryable<T> WhereSearch<T>(this IQueryable<T> query, string term, params Expression<Func<T, string>>[] fields) =>
-        HasSearchTokens(term) ? query.Where(SearchPredicate(term, fields)) : query;
+    extension<T>(IQueryable<T> query)
+    {
+        public IQueryable<T> WhereSearch(string term, params Expression<Func<T, string>>[] fields) =>
+            HasSearchTokens(term) ? query.Where(SearchPredicate(term, fields)) : query;
+    }
 
-    public static Expression<Func<T, bool>> AndSearch<T>(this Expression<Func<T, bool>> predicate, string term, params Expression<Func<T, string>>[] fields) =>
-        HasSearchTokens(term) ? predicate.And(SearchPredicate(term, fields)) : predicate;
+    extension<T>(Expression<Func<T, bool>> predicate)
+    {
+        public Expression<Func<T, bool>> AndSearch(string term, params Expression<Func<T, string>>[] fields) =>
+            HasSearchTokens(term) ? predicate.And(SearchPredicate(term, fields)) : predicate;
+    }
 
     public static bool HasSearchTokens(string term) => term.ToSearchTokens().Length > 0;
 
@@ -47,26 +53,29 @@ public static class SearchExtensions
         return Expression.Lambda<Func<T, bool>>(body, parameter);
     }
 
-    public static Expression<Func<T, bool>> SkillSearchPredicate<T>(this CovenantContext context, string term, Expression<Func<T, string>> skill)
+    extension(CovenantContext context)
     {
-        var key = term.ToComparisonKey();
-        Expression<Func<string, bool>> isCatalogMatch = value => context.Skills.Any(s =>
-            s.Value == value && (PostgresFunctions.unaccent_lower(s.Value) == key || s.Aliases.Contains(key)));
-        var catalogMatch = Expression.Lambda<Func<T, bool>>(
-            ReplacingExpressionVisitor.Replace(isCatalogMatch.Parameters[0], skill.Body, isCatalogMatch.Body),
-            skill.Parameters);
-        return SearchPredicate(term, skill).Or(catalogMatch);
-    }
+        public Expression<Func<T, bool>> SkillSearchPredicate<T>(string term, Expression<Func<T, string>> skill)
+        {
+            var key = term.ToComparisonKey();
+            Expression<Func<string, bool>> isCatalogMatch = value => context.Skills.Any(s =>
+                s.Value == value && (PostgresFunctions.unaccent_lower(s.Value) == key || s.Aliases.Contains(key)));
+            var catalogMatch = Expression.Lambda<Func<T, bool>>(
+                ReplacingExpressionVisitor.Replace(isCatalogMatch.Parameters[0], skill.Body, isCatalogMatch.Body),
+                skill.Parameters);
+            return SearchPredicate(term, skill).Or(catalogMatch);
+        }
 
-    public static Expression<Func<T, bool>> SkillMatchesAnyPredicate<T>(this CovenantContext context, IEnumerable<string> terms, Expression<Func<T, string>> skill)
-    {
-        var predicates = (terms ?? [])
-            .Where(HasSearchTokens)
-            .Select(term => context.SkillSearchPredicate(term, skill).Or(SkillContainedInPredicate(term, skill)))
-            .ToList();
-        return predicates.Count == 0
-            ? Expression.Lambda<Func<T, bool>>(Expression.Constant(false), skill.Parameters)
-            : predicates.Aggregate((left, right) => left.Or(right));
+        public Expression<Func<T, bool>> SkillMatchesAnyPredicate<T>(IEnumerable<string> terms, Expression<Func<T, string>> skill)
+        {
+            var predicates = (terms ?? [])
+                .Where(HasSearchTokens)
+                .Select(term => context.SkillSearchPredicate(term, skill).Or(SkillContainedInPredicate(term, skill)))
+                .ToList();
+            return predicates.Count == 0
+                ? Expression.Lambda<Func<T, bool>>(Expression.Constant(false), skill.Parameters)
+                : predicates.Aggregate((left, right) => left.Or(right));
+        }
     }
 
     private static Expression<Func<T, bool>> SkillContainedInPredicate<T>(string term, Expression<Func<T, string>> skill)

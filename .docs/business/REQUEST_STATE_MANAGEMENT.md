@@ -52,7 +52,7 @@ There are exactly **four** explicit states. Value `2` is intentionally skipped â
 
 A new `Request` is created with `Status = RequestStatus.Open` (default in the constructor).
 
-Requests created by the company (`POST /api/company/requests`) call `SubmitForReview()` right after mapping, so they start in `PendingReview`. Agency-created requests stay `Open`.
+Requests created by the company (`POST /api/company/requests`) call `SubmitForReview()` right after mapping, so they start in `PendingReview`. The website assistant does the same for a visitor whose email, email domain or company name matches an existing client of a master agency (`RequestService.WebsiteCreateRequest`, created by `Website chat`): nobody verified that visitor, so the request carries a note with the contact details as typed and how the client was recognized (email address, email domain or company name only), and the agency confirms them before approving. Agency-created requests stay `Open`.
 
 ### 1b. `SubmitForReview()` / `Approve(now)`
 

@@ -10,7 +10,7 @@ namespace Sigook.Functions.Utils;
 /// </summary>
 public static partial class CraBlobName
 {
-    public const string Convention = "<CPP|TAX> <WEEKLY|BIWEEKLY|SEMIMONTHLY|MONTHLY> <YYYY>.pdf";
+    public const string Convention = "<CPP|TAX> <WEEKLY|BIWEEKLY|SEMIMONTHLY|MONTHLY> <YYYY>.pdf or EI <YYYY>.pdf";
     private const string PdfExtension = ".pdf";
     private const int MinimumYear = 2000;
     private const int MaximumYear = 2100;
@@ -41,18 +41,23 @@ public static partial class CraBlobName
             return false;
         }
 
-        table = new CraTable(ToKind(match.Groups["table"].Value), new ImportCraTableFromBlobModel
+        var kind = ToKind(match.Groups["table"].Value);
+        table = new CraTable(kind, new ImportCraTableFromBlobModel
         {
             BlobName = blobName,
-            PayPeriod = ToPayPeriod(match.Groups["period"].Value),
+            PayPeriod = kind == CraTableKind.Ei ? null : ToPayPeriod(match.Groups["period"].Value),
             Year = year
         });
         error = null;
         return true;
     }
 
-    private static CraTableKind ToKind(string value) =>
-        value.ToUpperInvariant() == "CPP" ? CraTableKind.Cpp : CraTableKind.Tax;
+    private static CraTableKind ToKind(string value) => value.ToUpperInvariant() switch
+    {
+        "CPP" => CraTableKind.Cpp,
+        "EI" => CraTableKind.Ei,
+        _ => CraTableKind.Tax
+    };
 
     private static PayPeriod ToPayPeriod(string value) =>
         new string([.. value.Where(char.IsLetter)]).ToUpperInvariant() switch
@@ -63,7 +68,7 @@ public static partial class CraBlobName
             _ => PayPeriod.Monthly
         };
 
-    [GeneratedRegex(@"^(?<table>CPP|TAX)[ _-]+(?<period>WEEKLY|BI[ _-]?WEEKLY|SEMI[ _-]?MONTHLY|MONTHLY)[ _-]+(?<year>\d{4})\.pdf$",
+    [GeneratedRegex(@"^(?:(?<table>CPP|TAX)[ _-]+(?<period>WEEKLY|BI[ _-]?WEEKLY|SEMI[ _-]?MONTHLY|MONTHLY)|(?<table>EI))[ _-]+(?<year>\d{4})\.pdf$",
         RegexOptions.IgnoreCase)]
     private static partial Regex CraTableName();
 }

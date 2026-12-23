@@ -18,6 +18,7 @@ public class DeductionsControllerTest(CustomWebApplicationFactory<DeductionsCont
 {
     private const string CppBlob = "CPP WEEKLY 2026.pdf";
     private const string TaxBlob = "TAX MONTHLY 2026.pdf";
+    private const string EiBlob = "EI 2027.pdf";
 
     private readonly CustomWebApplicationFactory<Startup> _factory = factory;
     private readonly HttpClient _client = CreateFunctionsClient(factory);
@@ -62,6 +63,29 @@ public class DeductionsControllerTest(CustomWebApplicationFactory<DeductionsCont
         Assert.Equal(imported, await rows.CountAsync());
         Assert.True(await rows.AnyAsync(t => t.TaxType == TaxType.Federal));
         Assert.True(await rows.AnyAsync(t => t.TaxType == TaxType.Provincial));
+    }
+
+    [Fact]
+    public async Task EiBlob_StoresTheRateOfTheYear_AndReimportKeepsASingleRow()
+    {
+        var model = new ImportCraTableFromBlobModel { BlobName = EiBlob, Year = 2027 };
+
+        Assert.Equal(1, await Import("Ei/Blob", model));
+        Assert.Equal(1, await Import("Ei/Blob", model));
+
+        var rate = await Context.EiRates.AsNoTracking().SingleAsync(r => r.Year == 2027);
+        Assert.Equal(0.0164m, rate.Rate);
+        Assert.Equal(70800m, rate.MaximumInsurableEarnings);
+        Assert.Equal(1161.12m, rate.MaximumAnnualPremium);
+    }
+
+    [Fact]
+    public async Task CppBlobWithoutAPayPeriod_ReturnsBadRequest()
+    {
+        HttpResponseMessage response = await _client.PostAsJsonAsync($"{DeductionsController.RouteName}/Cpp/Blob",
+            new ImportCraTableFromBlobModel { BlobName = CppBlob, Year = 2026 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -120,6 +144,7 @@ public class DeductionsControllerTest(CustomWebApplicationFactory<DeductionsCont
             services.AddTestDatabase();
             var container = new Mock<ICraTablesContainer>();
             container.Setup(c => c.Download(CppBlob)).ReturnsAsync(File.ReadAllBytes(Path.Combine(CraFolder, "cpp_weekly_2026.pdf")));
+            container.Setup(c => c.Download(EiBlob)).ReturnsAsync(File.ReadAllBytes(Path.Combine(CraFolder, "ei_2027.pdf")));
             container.Setup(c => c.Download(TaxBlob)).ReturnsAsync(File.ReadAllBytes(Path.Combine(CraFolder, "tax_monthly_2026.pdf")));
             services.AddSingleton(container.Object);
         }

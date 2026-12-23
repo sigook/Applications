@@ -1,9 +1,9 @@
-﻿namespace Covenant.Common.Utils.Extensions;
+namespace Covenant.Common.Utils.Extensions;
 
 public static class BoolExtensions
 {
-    public static string YesOrNo(this bool value)
+    extension(bool value)
     {
-        return value ? "Yes" : "No";
+        public string YesOrNo() => value ? "Yes" : "No";
     }
 }

@@ -5,16 +5,10 @@ namespace Covenant.Common.Utils.Extensions;
 
 public static class IEnumerableExtensions
 {
-    public static IOrderedQueryable<TEntity> AddOrderBy<T, TEntity, TFilter>(this IQueryable<TEntity> query, TFilter filter, Expression<Func<TEntity, T>> expression)
-        where TFilter : Pagination
+    extension<TEntity>(IQueryable<TEntity> query)
     {
-        if (filter.IsDescending)
-        {
-            return query.OrderByDescending(expression);
-        }
-        else
-        {
-            return query.OrderBy(expression);
-        }
+        public IOrderedQueryable<TEntity> AddOrderBy<T, TFilter>(TFilter filter, Expression<Func<TEntity, T>> expression)
+            where TFilter : Pagination =>
+            filter.IsDescending ? query.OrderByDescending(expression) : query.OrderBy(expression);
     }
 }

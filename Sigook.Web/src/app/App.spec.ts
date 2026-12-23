@@ -19,6 +19,7 @@ vi.mock('@/app/layout/SidebarLogged.vue', () => ({ default: { name: 'SidebarLogg
 vi.mock('@/modules/landing/layout/Header.vue', () => ({ default: { name: 'LandingHeader', template: '<header class="landing-header-stub" />' } }));
 vi.mock('@/modules/landing/layout/Footer.vue', () => ({ default: { name: 'LandingFooter', template: '<footer class="landing-footer-stub" />' } }));
 vi.mock('@/modules/landing/layout/GlobalBackground.vue', () => ({ default: { name: 'LandingBackground', template: '<div class="landing-bg-stub" />' } }));
+vi.mock('@/modules/landing/layout/ChatWidget.vue', () => ({ default: { name: 'LandingChatWidget', template: '<div class="chat-stub" />' } }));
 vi.mock('@/modules/landing/layout/AppVersionToast.vue', () => ({
   default: {
     name: 'AppVersionToast',
@@ -72,6 +73,7 @@ describe('App', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it('renders the callback and auth pages without chrome', async () => {
@@ -108,6 +110,19 @@ describe('App', () => {
     expect(wrapper.find('.landing-header-stub').exists()).toBe(true);
     expect(wrapper.find('.landing-footer-stub').exists()).toBe(true);
     expect(wrapper.find('.landing-bg-stub').exists()).toBe(true);
+  });
+
+  it('keeps the assistant off the landing unless it is enabled', async () => {
+    const { wrapper } = await setup('/home');
+
+    expect(wrapper.find('.chat-stub').exists()).toBe(false);
+  });
+
+  it('shows the assistant on landing pages only when it is enabled', async () => {
+    vi.stubEnv('VUE_APP_CHAT_ENABLED', 'true');
+
+    expect((await setup('/home')).wrapper.find('.chat-stub').exists()).toBe(true);
+    expect((await setup('/')).wrapper.find('.chat-stub').exists()).toBe(false);
   });
 
   it('uses the landing layout for anonymous visitors only', async () => {

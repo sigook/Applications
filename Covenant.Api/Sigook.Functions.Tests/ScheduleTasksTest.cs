@@ -35,6 +35,7 @@ public class ScheduleTasksTest
     [InlineData(nameof(ScheduleTasks.NotificationSinExpiration))]
     [InlineData(nameof(ScheduleTasks.WarnLicensesExpiration))]
     [InlineData(nameof(ScheduleTasks.MarkOverdueInvoices))]
+    [InlineData(nameof(ScheduleTasks.DeleteExpiredChats))]
     public async Task Each_Timer_Posts_Its_Action_With_A_Bearer_Token(string action)
     {
         ScheduleTasks sut = Create();
@@ -43,6 +44,7 @@ public class ScheduleTasksTest
         {
             nameof(ScheduleTasks.NotificationSinExpiration) => sut.NotificationSinExpiration(null!),
             nameof(ScheduleTasks.WarnLicensesExpiration) => sut.WarnLicensesExpiration(null!),
+            nameof(ScheduleTasks.DeleteExpiredChats) => sut.DeleteExpiredChats(null!),
             _ => sut.MarkOverdueInvoices(null!)
         };
         await run;

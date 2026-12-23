@@ -1,6 +1,7 @@
 using Covenant.Api.Authorization;
 using Covenant.Core.BL.Interfaces.Accounting.Invoices;
 using Covenant.Core.BL.Interfaces.Agencies;
+using Covenant.Core.BL.Interfaces.Chats;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,7 @@ namespace Covenant.Api.Controllers.Shared.Jobs;
 [ApiController]
 [Authorize(Policy = PolicyConfiguration.Jobs)]
 [Route(RouteName)]
-public class ScheduleTasksController(IAgencyService agencyService, IInvoiceService invoiceService) : ControllerBase
+public class ScheduleTasksController(IAgencyService agencyService, IInvoiceService invoiceService, IChatRetentionService chatRetentionService) : ControllerBase
 {
     public const string RouteName = "api/jobs/scheduletasks";
 
@@ -43,4 +44,12 @@ public class ScheduleTasksController(IAgencyService agencyService, IInvoiceServi
     [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
     public async Task<IActionResult> MarkOverdueInvoices() =>
         Ok(await invoiceService.MarkOverdueInvoices());
+
+    /// <summary>
+    /// Deletes website assistant conversations past their retention period, with the resumes that never became a candidate application. Returns the number of conversations deleted.
+    /// </summary>
+    [HttpPost("DeleteExpiredChats")]
+    [ProducesResponseType(typeof(int), StatusCodes.Status200OK)]
+    public async Task<IActionResult> DeleteExpiredChats() =>
+        Ok(await chatRetentionService.DeleteExpiredConversations());
 }

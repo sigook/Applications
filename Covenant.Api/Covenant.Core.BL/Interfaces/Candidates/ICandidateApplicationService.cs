@@ -8,6 +8,7 @@ namespace Covenant.Core.BL.Interfaces.Candidates;
 public interface ICandidateApplicationService
 {
     Task<Result> SubmitApplication(CandidateViewModel candidate, Stream resume, string resumeFileName);
+    Task<Result> SubmitStoredApplication(CandidateViewModel candidate);
     Task ProcessApplication(CandidateViewModel message);
     Task RegisterApplicant(RequestApplicant applicant);
     Task NotifyFailure(string error);

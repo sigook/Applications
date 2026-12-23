@@ -1,12 +1,15 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 
 namespace Covenant.Api.Utils.Extensions;
 
 public static class ConfigurationExtensions
 {
-    public static string GetAppUrl(this IConfiguration configuration) => configuration.GetValue<string>("AppUrl");
+    extension(IConfiguration configuration)
+    {
+        public string GetAppUrl() => configuration.GetValue<string>("AppUrl");
 
-    public static string GetWebClientUrl(this IConfiguration configuration) => configuration.GetValue<string>("WebClientUrl");
+        public string GetWebClientUrl() => configuration.GetValue<string>("WebClientUrl");
 
-    public static string GetFilesBaseUrl(this IConfiguration configuration) => configuration["FilesConfiguration:FilesPath"];
+        public string GetFilesBaseUrl() => configuration["FilesConfiguration:FilesPath"];
+    }
 }

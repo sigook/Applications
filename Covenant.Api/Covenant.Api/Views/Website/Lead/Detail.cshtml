@@ -1,0 +1,66 @@
+@using Covenant.Common.Enums;
+@model Covenant.Common.Models.Chats.CompanyLeadEmailModel
+
+@{
+    Layout = null;
+}
+<div class="padding_header notifications">
+    <div style="text-align: left; font-family: Arial, Helvetica, sans-serif; margin: 40px; border: 1px solid #cdcdcd;">
+        <div style="padding: 12px 30px; background: #000b81; color: white;">
+            <span style="font-size: 18px; font-weight: 200;">Staffing request from the website assistant</span>
+        </div>
+        <div style="padding: 30px;">
+            @if (Model.MatchedCompanies.Count > 0)
+            {
+                <b>Possible existing client (@Model.RecognizedBy):</b>
+                <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@string.Join(", ", Model.MatchedCompanies)</span>
+                <b>Why no request was created:</b>
+                <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.RequestNotCreatedReason</span>
+            }
+            <b>Company:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.CompanyName</span>
+            <b>Contact:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.ContactName</span>
+            <b>Email:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.Email</span>
+            <b>Phone:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.Phone</span>
+            <b>Industry:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.Industry</span>
+            <b>Position:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.Position</span>
+            <b>Workers needed:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.WorkersNeeded</span>
+            <b>City:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.City</span>
+            <b>Work address:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.WorkAddress</span>
+            <b>Start date:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.StartDate</span>
+            <b>Shift:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.Shift</span>
+            <b>Notes:</b>
+            <span style="font-size: 16px; font-weight: 300; margin: 2px 0 15px; display: block;">@Model.Lead.Notes</span>
+            <b>Conversation:</b>
+            @foreach (var message in Model.Transcript)
+            {
+                <span style="font-size: 14px; font-weight: 300; margin: 6px 0; display: block;">
+                    <b>@(message.Role == ChatRole.User ? "Visitor" : "Assistant"):</b> @message.Content
+                </span>
+            }
+            ―<br>
+            <span style="font-size: 12px; margin-top: 20px; display: block;">
+                This request was collected by the assistant on
+                @if (Model.Site == ChatSite.Sigook)
+                {
+                    <i>sigook.com</i>
+                }
+                else
+                {
+                    <i>covenantgroupl.com</i>
+                }
+                The details were typed by the visitor and have not been verified (don't click any suspicious link).
+            </span>
+        </div>
+    </div>
+</div>

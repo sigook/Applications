@@ -137,6 +137,27 @@ public partial class CraPdfParser : ICraPdfParser
         return columns;
     }
 
+    public EiRow? ParseEi(byte[] pdf)
+    {
+        using var document = PdfDocument.Open(pdf);
+        foreach (var page in document.GetPages())
+        {
+            var text = string.Join("\n", GetLines(page).Select(Join));
+            var rate = EiRate().Match(text);
+            var earnings = EiMaximumEarnings().Match(text);
+            var premium = EiMaximumPremium().Match(text);
+            if (rate.Success && earnings.Success && premium.Success)
+            {
+                return new EiRow(
+                    int.Parse(rate.Groups[1].Value, CultureInfo.InvariantCulture),
+                    ToDecimal(rate.Groups[2].Value) / 100m,
+                    ToDecimal(earnings.Groups[1].Value),
+                    ToDecimal(premium.Groups[1].Value));
+            }
+        }
+        return null;
+    }
+
     private static IReadOnlyList<IReadOnlyList<Word>> GetLines(Page page)
     {
         var lines = new List<IReadOnlyList<Word>>();
@@ -213,4 +234,13 @@ public partial class CraPdfParser : ICraPdfParser
 
     [GeneratedRegex(@"^\d{1,2}$")]
     private static partial Regex ClaimCodeNumber();
+
+    [GeneratedRegex(@"premium rate for (\d{4}) is (\d+(?:\.\d+)?)\s*%", RegexOptions.IgnoreCase)]
+    private static partial Regex EiRate();
+
+    [GeneratedRegex(@"maximum insurable earnings are \$\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)", RegexOptions.IgnoreCase)]
+    private static partial Regex EiMaximumEarnings();
+
+    [GeneratedRegex(@"maximum employee premiums are \$\s*(\d{1,3}(?:,\d{3})*(?:\.\d{2})?)", RegexOptions.IgnoreCase)]
+    private static partial Regex EiMaximumPremium();
 }

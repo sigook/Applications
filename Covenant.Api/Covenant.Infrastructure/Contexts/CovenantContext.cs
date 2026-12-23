@@ -4,6 +4,7 @@ using Covenant.Common.Entities.Accounting.PayStubs;
 using Covenant.Common.Entities.Accounting.Subcontractors;
 using Covenant.Common.Entities.Agencies;
 using Covenant.Common.Entities.Candidates;
+using Covenant.Common.Entities.Chats;
 using Covenant.Common.Entities.Companies;
 using Covenant.Common.Entities.Notifications;
 using Covenant.Common.Entities.Requests.Runners;
@@ -87,6 +88,7 @@ public class CovenantContext : DbContext
     public DbSet<CovenantNote> CovenantNotes { get; set; }
     public DbSet<CppDeduction> CppDeductions { get; set; }
     public DbSet<TaxDeduction> TaxDeductions { get; set; }
+    public DbSet<EiRate> EiRates { get; set; }
     public DbSet<NotificationType> NotificationTypes { get; set; }
     public DbSet<UserNotificationType> UserNotificationTypes { get; set; }
     public DbSet<PayStub> PayStubs { get; set; }
@@ -115,6 +117,8 @@ public class CovenantContext : DbContext
     public DbSet<ReportSubcontractorPublicHoliday> ReportSubcontractorPublicHolidays { get; set; }
     public DbSet<CompanyInteraction> CompanyInteractions { get; set; }
     public DbSet<Deal> Deals { get; set; }
+    public DbSet<ChatConversation> ChatConversations { get; set; }
+    public DbSet<ChatMessage> ChatMessages { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
