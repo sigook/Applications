@@ -14,6 +14,19 @@ result to a person; it never closes a deal or promises a job.
 Each conversation produces at most one company outcome and one candidate outcome. The visitor
 confirms the details in the chat before anything is sent.
 
+Every text the assistant is given lives in `Covenant.Core.BL/Services/Chats/Prompts/chat-prompt.md`,
+embedded in the assembly and split into `## name` sections: the introduction and names of each site
+(`covenant.*`, `sigook.*`), the `instructions`, the resume notes (`resume.read`, `resume.unread`), the
+outcomes (`outcomes`, `outcomes.company-lead`, `outcomes.candidate`) and the `today` line.
+`ChatSystemPrompt` only fills the `{placeholders}` and joins the sections; a missing section or an
+unknown placeholder fails the unit tests. Changing the prompt is a code change and ships with a
+release.
+
+Tool calls and their results are not kept in the conversation history, so on every turn the system
+prompt lists the outcomes already recorded on the conversation (`CompanyLeadSubmittedAt`,
+`CandidateSubmittedAt`) as done. The assistant never sends them again nor revisits them, and once
+the visitor thanks it or says goodbye it answers with one short closing line.
+
 ## Rules
 
 - **The assistant speaks as the site it is on.** On Covenant.Web it is the Covenant Group assistant

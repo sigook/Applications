@@ -65,7 +65,7 @@ public class ChatService(
     {
         var reply = new StringBuilder();
         var failed = false;
-        var request = new ChatModelRequest(ChatSystemPrompt.For(conversation.Site, timeProvider.GetLocalNow().DateTime, conversation.ResumeFileName is not null, conversation.ResumeDetails), prompt, chatToolDispatcher.Definitions);
+        var request = new ChatModelRequest(ChatSystemPrompt.For(conversation, Now()), prompt, chatToolDispatcher.Definitions);
         await using var deltas = chatModelClient
             .StreamReply(request, call => chatToolDispatcher.Execute(conversation, call), cancellationToken)
             .GetAsyncEnumerator(cancellationToken);

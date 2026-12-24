@@ -9,6 +9,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
+	  <EmbeddedResource Include="Services\Chats\Prompts\chat-prompt.md" LogicalName="Covenant.Core.BL.Chats.chat-prompt.md" />
+	</ItemGroup>
+
+	<ItemGroup>
 	  <ProjectReference Include="..\Covenant.Documents\Covenant.Documents.csproj" />
 	</ItemGroup>
 
