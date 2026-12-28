@@ -52,7 +52,7 @@ public class PayStubRepository(Rates rates, CovenantContext context) : BaseRepos
     {
         var query = Context.PayStubs.Where(ps => ps.WorkerProfile.WorkerId == workerId);
         if (filter.Year.HasValue)
-            query = query.Where(ps => ps.PaymentDate.Year == filter.Year.Value);
+            query = query.Where(ps => ps.DateWorkEnd.Year == filter.Year.Value);
 
         var payStubs = await query
             .OrderByDescending(ps => ps.WeekEnding)
@@ -89,7 +89,7 @@ public class PayStubRepository(Rates rates, CovenantContext context) : BaseRepos
     public Task<List<int>> GetPayStubYearsForWorker(Guid workerId) =>
         Context.PayStubs
             .Where(ps => ps.WorkerProfile.WorkerId == workerId)
-            .Select(ps => ps.PaymentDate.Year)
+            .Select(ps => ps.DateWorkEnd.Year)
             .Distinct()
             .OrderDescending()
             .ToListAsync();
@@ -145,9 +145,9 @@ public class PayStubRepository(Rates rates, CovenantContext context) : BaseRepos
                 }).SingleOrDefaultAsync();
     }
 
-    public Task<PayStubYtdModel> GetYtdSummary(Guid workerProfileId, int paymentYear, DateTime endDate, long numberId) =>
+    public Task<PayStubYtdModel> GetYtdSummary(Guid workerProfileId, DateTime endDate, long numberId) =>
         GetYtdSummary(Context.PayStubs.Where(ps => ps.WorkerProfileId == workerProfileId
-            && (ps.DateWorkEnd < endDate || (ps.DateWorkEnd == endDate && ps.NumberId <= numberId))), paymentYear);
+            && (ps.DateWorkEnd < endDate || (ps.DateWorkEnd == endDate && ps.NumberId <= numberId))), endDate.Year);
 
     public Task MarkPdfGenerated(Guid payStubId, DateTime generatedAt) =>
         Context.PayStubs
@@ -157,7 +157,7 @@ public class PayStubRepository(Rates rates, CovenantContext context) : BaseRepos
     private static async Task<PayStubYtdModel> GetYtdSummary(IQueryable<PayStub> payStubs, int year)
     {
         var result = await payStubs
-            .Where(ps => ps.PaymentDate.Year == year)
+            .Where(ps => ps.DateWorkEnd.Year == year)
             .GroupBy(ps => ps.WorkerProfileId)
             .Select(g => new PayStubYtdModel
             {
