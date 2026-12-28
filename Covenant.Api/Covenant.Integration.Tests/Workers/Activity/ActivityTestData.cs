@@ -74,7 +74,7 @@ public class ActivityTestData : ITestData
         _entities.Add(paidTimeSheet);
         var paidTotal = TimeSheetTotalPayroll.CreateTotal(paidTimeSheet.Id, TimeSpan.FromHours(8), TimeSpan.FromHours(8), TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromHours(8));
 
-        OldPayStub = PayStubFor(Profile, 9101, new DateTime(2025, 12, 20), 400m);
+        OldPayStub = PayStubFor(Profile, 9101, new DateTime(2025, 12, 27), 400m);
         PreviousPayStub = PayStubFor(Profile, 9102, new DateTime(2026, 10, 10), 500m);
         LastPayStub = PayStubFor(Profile, 9103, new DateTime(2026, 10, 17), 700m,
             [new PayStubWageDetail(1, 8, 0, 0, 0, 0, 0, 0, paidTotal.Id).AttachTimeSheetTotal(paidTotal)]);

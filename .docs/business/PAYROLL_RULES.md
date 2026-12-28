@@ -141,7 +141,7 @@ Derived from the pay stub's week span (`DateExtensions.GetNumberOfWeeksIn` betwe
 ### EI — the only formula, with the rate of the year
 
 ```
-Ei = TotalEarnings × EiRates.Rate   (the row of the payment date year, else the latest year before it)
+Ei = TotalEarnings × EiRates.Rate   (the row of the pay stub year, else the latest year before it)
 ```
 
 `DeductionsRepository.GetEiRate(year)` reads the `EiRates` table (one row per year: `Rate`, `MaximumInsurableEarnings`, `MaximumAnnualPremium`). A year without a row falls back to the most recent year before it, so a new year keeps working with the previous rate until its CRA file is imported; a year before the first row gets `0`. Seeded: 2025 = 1.64 %, 2026 = 1.63 %. The rate no longer comes from configuration.
@@ -179,9 +179,7 @@ Reimbursements are added back because they are not taxable income. `TimeSheet.Ad
 
 ## Payment Date
 
-`PayStubService`: if the pay stub has wage details (timesheet-driven) → `DateExtensions.GetPaymentDateForExternalWorkers` (Friday of the week **after** the last work week); otherwise `GetPaymentDateForInternalWorkers` (Friday of the work week itself). When that Friday is January 1, both return December 31, so the payment stays in the year that ends. No other holiday moves the payment date.
-
-The **year of the payment date** is the year of the pay stub everywhere: the CPP, EI and tax tables used for its deductions, the YTD block, the worker portal's year filter and YTD card, and the T4 and CRA reports. A manual pay stub for December 27, 2026 – January 2, 2027 is paid on December 31, 2026 and belongs to 2026.
+PayStubService.cs:426-428: if the pay stub has wage details (timesheet-driven) → `DateExtensions.GetPaymentDateForExternalWorkers` (Friday of the week **after** the last work week); otherwise `GetPaymentDateForInternalWorkers` (Friday of the work week itself).
 
 ---
 
@@ -240,7 +238,7 @@ Build PayStub entity with all children → Save
 - Rendered by `GeneratePayStubPdf` and stored in the paystubs blob container by `PayStubService.GetPayStubPdf`; `PayStub.PdfGeneratedAt` is set the first time the PDF is stored or found in blob storage.
 - Once it is set, the agency list and the worker list (`api/worker/paystubs`, plus the Activity summary's last pay stub) return `PdfUrl`, a read-only SAS URL valid for 1 hour (file name `PayStub {PayStubNumber}.pdf`), and Sigook.Web opens it directly. Without it, Download renders, stores and marks the PDF. Sigook.App still downloads through `GET api/worker/paystubs/{id}/pdf`.
 - Regenerate: only the agency can rebuild a stored PDF ("Regenerate PDF" → `POST api/agency/accounting/paystubs/{id}/pdf/regenerate`, `PayStubService.RegeneratePayStubPdf`). It deletes the blob and renders again from current data. Workers only download what is stored.
-- YTD block: `IPayStubRepository.GetYtdSummary(workerProfileId, paymentYear, endDate, numberId)` adds the worker's pay stubs paid in the same year (`PaymentDate`) whose `DateWorkEnd` is before this one's, plus those ending the same day with `NumberId` ≤ this one's. A regenerated old pay stub therefore keeps the YTD it had when issued. The worker portal's YTD card (`GetYtdSummaryForWorker`) is different: it adds everything paid in the year.
+- YTD block: `IPayStubRepository.GetYtdSummary(workerProfileId, endDate, numberId)` adds the worker's pay stubs of the same year whose `DateWorkEnd` is before this one's, plus those ending the same day with `NumberId` ≤ this one's. A regenerated old pay stub therefore keeps the YTD it had when issued. The worker portal's YTD card (`GetYtdSummaryForWorker`) is different: it adds the whole year.
 
 ## Tax Table Maintenance
 
