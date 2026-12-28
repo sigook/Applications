@@ -274,10 +274,46 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
         var ytds = new List<decimal>();
         foreach (var payStub in payStubs)
         {
-            ytds.Add((await repository.GetYtdSummary(payStub.WorkerProfileId, payStub.DateWorkEnd, payStub.NumberId)).Gross);
+            ytds.Add((await repository.GetYtdSummary(payStub.WorkerProfileId, payStub.PaymentDate.Year, payStub.DateWorkEnd, payStub.NumberId)).Gross);
         }
 
         Assert.Equal([200m, 400m, 600m, 800m], ytds);
+    }
+
+    [Fact]
+    public async Task YtdAndYears_FollowThePaymentDate_NotTheEndOfTheWorkWeek()
+    {
+        DateTime[] weeks = [new(2026, 12, 14), new(2026, 12, 28), new(2027, 01, 04)];
+        foreach (DateTime week in weeks)
+        {
+            var model = new CreatePayStubModel
+            {
+                WorkerProfileId = _data.ForYearChange.Profile.Id,
+                Position = "Forklift",
+                WorkBegins = week,
+                WorkEnd = week.AddDays(3),
+                Items = [new CreatePayStubItemModel { Type = PayStubItemType.Regular, Quantity = 10, UnitPrice = 20m }]
+            };
+            Assert.Equal(HttpStatusCode.Created, (await _client.PostAsJsonAsync(PayStubsController.RouteName, model)).StatusCode);
+        }
+        var payStubs = await Context.PayStubs.AsNoTracking()
+            .Where(p => p.WorkerProfileId == _data.ForYearChange.Profile.Id)
+            .OrderBy(p => p.DateWorkEnd)
+            .ToListAsync();
+        var repository = _factory.Services.CreateScope().ServiceProvider.GetRequiredService<IPayStubRepository>();
+        Guid workerId = _data.ForYearChange.WorkerId;
+
+        var ytds = new List<decimal>();
+        foreach (var payStub in payStubs)
+        {
+            ytds.Add((await repository.GetYtdSummary(payStub.WorkerProfileId, payStub.PaymentDate.Year, payStub.DateWorkEnd, payStub.NumberId)).Gross);
+        }
+        var paidIn2026 = await repository.GetPayStubsForWorker(workerId, new GetWorkerPayStubsFilter { Year = 2026 });
+
+        Assert.Equal([200m, 400m, 200m], ytds);
+        Assert.Equal([2027, 2026], await repository.GetPayStubYearsForWorker(workerId));
+        Assert.Equal(400m, (await repository.GetYtdSummaryForWorker(workerId, 2026)).Gross);
+        Assert.Equal([payStubs[1].Id, payStubs[0].Id], paidIn2026.Items.Select(p => p.Id));
     }
 
     [Fact]
@@ -436,8 +472,9 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
         public PaidWorker ForPdf { get; }
         public PaidWorker ForRegenerate { get; }
         public PaidWorker ForYtd { get; }
+        public PaidWorker ForYearChange { get; }
 
-        private PaidWorker[] Workers => [ForGenerate, ForUsaAgency, ForGenerateTwice, WithoutApprovedTime, ForList, ForFile, ForDelete, ForManual, ForPdf, ForRegenerate, ForYtd];
+        private PaidWorker[] Workers => [ForGenerate, ForUsaAgency, ForGenerateTwice, WithoutApprovedTime, ForList, ForFile, ForDelete, ForManual, ForPdf, ForRegenerate, ForYtd, ForYearChange];
 
         public Data()
         {
@@ -458,6 +495,7 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
             ForPdf = new PaidWorker(agency, company, city, "pdf");
             ForRegenerate = new PaidWorker(agency, company, city, "regenerate");
             ForYtd = new PaidWorker(agency, company, city, "ytd", approved: false);
+            ForYearChange = new PaidWorker(agency, company, city, "yearchange", approved: false);
         }
 
         public void Seed(CovenantContext context)

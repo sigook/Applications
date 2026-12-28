@@ -41,7 +41,7 @@ public static class DateExtensions
             _ => throw new ArgumentOutOfRangeException(),
         };
 
-        public DateTime GetPaymentDateForExternalWorkers() => date.DayOfWeek switch
+        public DateTime GetPaymentDateForExternalWorkers() => PayBeforeNewYearsDay(date.DayOfWeek switch
         {
             DayOfWeek.Sunday => date.AddDays(12),
             DayOfWeek.Monday => date.AddDays(11),
@@ -51,9 +51,9 @@ public static class DateExtensions
             DayOfWeek.Friday => date.AddDays(7),
             DayOfWeek.Saturday => date.AddDays(6),
             _ => throw new ArgumentOutOfRangeException(),
-        };
+        });
 
-        public DateTime GetPaymentDateForInternalWorkers() => date.DayOfWeek switch
+        public DateTime GetPaymentDateForInternalWorkers() => PayBeforeNewYearsDay(date.DayOfWeek switch
         {
             DayOfWeek.Sunday => date.AddDays(5),
             DayOfWeek.Monday => date.AddDays(4),
@@ -63,7 +63,7 @@ public static class DateExtensions
             DayOfWeek.Friday => date.AddDays(0),
             DayOfWeek.Saturday => date.AddDays(-1),
             _ => throw new ArgumentOutOfRangeException(),
-        };
+        });
 
         public IEnumerable<DateTime> GetRangeOfDaysWorkerMustWorkToReceiveHolidayPay() =>
             [date, date.AddDays(1), date.Subtract(TimeSpan.FromDays(1))];
@@ -97,4 +97,7 @@ public static class DateExtensions
 
         public int Quarter() => (date.Month - 1) / 3 + 1;
     }
+
+    private static DateTime PayBeforeNewYearsDay(DateTime paymentDate) =>
+        paymentDate is { Month: 1, Day: 1 } ? paymentDate.AddDays(-1) : paymentDate;
 }

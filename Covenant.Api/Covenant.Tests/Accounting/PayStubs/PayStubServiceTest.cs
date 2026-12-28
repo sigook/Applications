@@ -41,6 +41,7 @@ public class PayStubServiceTest
     private static readonly DateTime FakeNow = new(2027, 01, 15, 10, 30, 00);
     private static readonly FakeTimeProvider Clock = new(new DateTimeOffset(FakeNow, TimeSpan.Zero));
 
+    private readonly Mock<IDeductionsRepository> _deductions = new();
     private readonly Mock<IPayStubRepository> _payStubRepository = new();
     private readonly Mock<ITimesheetRepository> _timeSheetRepository = new();
     private readonly Mock<ICatalogRepository> _catalogRepository = new();
@@ -55,14 +56,13 @@ public class PayStubServiceTest
 
     public PayStubServiceTest()
     {
-        var deductions = new Mock<IDeductionsRepository>();
-        deductions.Setup(d => d.GetCpp(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>())).ReturnsAsync(Cpp);
-        deductions.Setup(d => d.GetTax(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>(), TaxType.Federal, It.IsAny<TaxCategory>())).ReturnsAsync(FederalTax);
-        deductions.Setup(d => d.GetTax(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>(), TaxType.Provincial, It.IsAny<TaxCategory>())).ReturnsAsync(ProvincialTax);
-        deductions.Setup(d => d.GetEiRate(It.IsAny<int>())).ReturnsAsync(EiRate);
+        _deductions.Setup(d => d.GetCpp(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>())).ReturnsAsync(Cpp);
+        _deductions.Setup(d => d.GetTax(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>(), TaxType.Federal, It.IsAny<TaxCategory>())).ReturnsAsync(FederalTax);
+        _deductions.Setup(d => d.GetTax(It.IsAny<decimal>(), It.IsAny<int>(), It.IsAny<PayPeriod>(), TaxType.Provincial, It.IsAny<TaxCategory>())).ReturnsAsync(ProvincialTax);
+        _deductions.Setup(d => d.GetEiRate(It.IsAny<int>())).ReturnsAsync(EiRate);
 
         var calculator = new TimesheetCalculatorService(
-            deductions.Object,
+            _deductions.Object,
             Mock.Of<IWorkerRepository>(),
             _timeSheetRepository.Object,
             Rates,
@@ -342,6 +342,44 @@ public class PayStubServiceTest
         Assert.Equal(model.WorkerProfileId, payStub.WorkerProfileId);
         Assert.Equal(200m - payStub.TotalDeductions, payStub.TotalPaid);
         _payStubRepository.Verify(r => r.SaveChangesAsync(), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("2026-12-21", "2026-12-31")]
+    [InlineData("2026-12-28", "2027-01-08")]
+    [InlineData("2025-12-22", "2026-01-02")]
+    public async Task Generate_DeductionsUseTheYearOfThePaymentDate(string workedDay, string expectedPaymentDate)
+    {
+        var workerId = Guid.NewGuid();
+        DateTime paymentDate = DateTime.Parse(expectedPaymentDate);
+        SetupTimeSheets(workerId, WorkedDay(workerId, DateTime.Parse(workedDay), hours: 8));
+
+        Assert.True(await _sut.Generate([Guid.NewGuid()], [workerId]));
+
+        Assert.Equal(paymentDate, Assert.Single(_created).PaymentDate);
+        VerifyDeductionsYear(paymentDate.Year);
+    }
+
+    [Fact]
+    public async Task CreateManualPayStub_PaidBeforeNewYearsDay_UsesTheDeductionsOfTheYearThatEnds()
+    {
+        CreatePayStubModel model = ManualModel(Item(PayStubItemType.Regular, 10, 20m));
+        model.WorkBegins = new DateTime(2026, 12, 27);
+        model.WorkEnd = new DateTime(2027, 01, 02);
+
+        Assert.True(await _sut.CreateManualPayStub(model));
+
+        PayStub payStub = Assert.Single(_created);
+        Assert.Equal(new DateTime(2027, 01, 02), payStub.DateWorkEnd);
+        Assert.Equal(new DateTime(2026, 12, 31), payStub.PaymentDate);
+        VerifyDeductionsYear(2026);
+    }
+
+    private void VerifyDeductionsYear(int year)
+    {
+        _deductions.Verify(d => d.GetCpp(It.IsAny<decimal>(), year, PayPeriod.Weekly), Times.Once);
+        _deductions.Verify(d => d.GetEiRate(year), Times.Once);
+        _deductions.Verify(d => d.GetTax(It.IsAny<decimal>(), year, PayPeriod.Weekly, It.IsAny<TaxType>(), It.IsAny<TaxCategory>()), Times.Exactly(2));
     }
 
     [Fact]

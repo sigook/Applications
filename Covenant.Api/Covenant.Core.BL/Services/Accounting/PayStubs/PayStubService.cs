@@ -139,7 +139,8 @@ public class PayStubService(
 
         // Step 8: Calculate deductions
         var numberOfWeeks = dateWorkBegins.GetNumberOfWeeksIn(dateWorkEnd);
-        var deductions = await calculatorService.CalculateDeductions(totalEarnings, numberOfWeeks, dateWorkEnd.Year, model.WorkerProfileId);
+        var paymentDate = dateWorkEnd.GetPaymentDateForInternalWorkers();
+        var deductions = await calculatorService.CalculateDeductions(totalEarnings, numberOfWeeks, paymentDate.Year, model.WorkerProfileId);
         var otherDeductionsTotal = otherDeductions.Sum(d => d.Total);
         var totalDeductions = deductions.Cpp + deductions.Ei + deductions.FederalTax + deductions.ProvincialTax + otherDeductionsTotal;
 
@@ -163,7 +164,7 @@ public class PayStubService(
             position: model.Position,
             dateWorkBegins: dateWorkBegins,
             dateWorkEnd: dateWorkEnd,
-            paymentDate: dateWorkEnd.GetPaymentDateForInternalWorkers(),
+            paymentDate: paymentDate,
             weekEnding: dateWorkEnd.GetWeekEndingCurrentWeek(),
             createdAt: Now,
             regularWage: regularWage,
@@ -382,7 +383,11 @@ public class PayStubService(
         var dateWorkEnd = maxDate.AddDays(6 - (int)maxDate.DayOfWeek);
         var numberOfWeeks = dateWorkBegins.GetNumberOfWeeksIn(dateWorkEnd);
 
-        var deductions = await calculatorService.CalculateDeductions(totalEarnings, numberOfWeeks, dateWorkEnd.Year, workerProfileId);
+        var paymentDate = allWageDetails.Count != 0
+            ? dateWorkEnd.GetPaymentDateForExternalWorkers()
+            : dateWorkEnd.GetPaymentDateForInternalWorkers();
+
+        var deductions = await calculatorService.CalculateDeductions(totalEarnings, numberOfWeeks, paymentDate.Year, workerProfileId);
         var otherDeductionsTotal = otherDeductions.Sum(d => d.Total);
         var totalDeductions = deductions.Cpp + deductions.Ei + deductions.FederalTax + deductions.ProvincialTax + otherDeductionsTotal;
 
@@ -394,10 +399,6 @@ public class PayStubService(
         var totalPaid = decimal.Subtract(totalEarnings, totalDeductions).Add(reimbursementTotal).DefaultMoneyRound();
 
         // Step 9: Build PayStub entity
-        var paymentDate = allWageDetails.Count != 0
-            ? dateWorkEnd.GetPaymentDateForExternalWorkers()
-            : dateWorkEnd.GetPaymentDateForInternalWorkers();
-
         var regularWage = payStubItems
             .Where(i => i.Type == PayStubItemType.Regular)
             .Sum(i => i.Total)
@@ -443,7 +444,7 @@ public class PayStubService(
     {
         var model = await payStubRepository.GetPayStubDetail(payStubId);
         if (model is null) return null;
-        model.Ytd = await payStubRepository.GetYtdSummary(model.WorkerProfileId, model.EndDate, model.NumberId);
+        model.Ytd = await payStubRepository.GetYtdSummary(model.WorkerProfileId, model.PaymentDate.Year, model.EndDate, model.NumberId);
 
         string fileName = payStubId.ToPayStubBlobName();
         if (regenerate) await payStubsContainer.DeleteFileIfExists(fileName);
