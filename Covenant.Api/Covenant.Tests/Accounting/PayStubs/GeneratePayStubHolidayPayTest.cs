@@ -1,5 +1,6 @@
 using Covenant.Common.Configuration;
 using Covenant.Common.Entities.Accounting.PayStubs;
+using Covenant.Common.Enums;
 using Covenant.Common.Interfaces.Adapters;
 using Covenant.Common.Interfaces.Storage;
 using Covenant.Common.Interfaces;
@@ -153,6 +154,28 @@ public class GeneratePayStubHolidayPayTest
         Assert.Empty(_captured.Holidays);
     }
 
+    [Fact]
+    public async Task Pays_Worked_Holiday_At_The_Holiday_Rate()
+    {
+        SetupHoliday(new RegularWageWorker { IsEntitledToReceiveHolidayPay = false });
+        SetupWindow();
+        var requestId = Guid.NewGuid();
+        _timeSheetRepository.Setup(r => r.GetTimeSheetForCreatingPayStubs(It.IsAny<IEnumerable<Guid>>(), It.IsAny<Guid>()))
+            .ReturnsAsync([
+                WorkedDay(rate: 20, hours: 8, date: Holiday, requestId: requestId, isHoliday: true),
+                WorkedDay(rate: 20, hours: 8, requestId: requestId)]);
+
+        var result = await _sut.Generate([Guid.NewGuid()], [WorkerId]);
+
+        Assert.True(result);
+        var workedHoliday = Assert.Single(_captured.Items, i => i.Type == PayStubItemType.StatutoryWorkedHoliday);
+        Assert.Equal(8, workedHoliday.Quantity);
+        Assert.Equal(30m, workedHoliday.UnitPrice);
+        Assert.Equal(240m, workedHoliday.Total);
+        var regular = Assert.Single(_captured.Items, i => i.Type == PayStubItemType.Regular);
+        Assert.Equal(160m, regular.Total);
+    }
+
     private void SetupHoliday(RegularWageWorker wages) =>
         _payStubRepository
             .Setup(r => r.GetWorkerRegularWages(It.IsAny<Guid>(), It.IsAny<DateTime>(), It.IsAny<IEnumerable<DateTime>>()))
@@ -177,7 +200,6 @@ public class GeneratePayStubHolidayPayTest
             workerRate: rate,
             breakIsPaid: false,
             durationBreak: TimeSpan.Zero,
-            holidayIsPaid: isHoliday,
             workerId: WorkerId,
             workerProfileId: Guid.NewGuid(),
             timeSheetId: Guid.NewGuid(),

@@ -67,7 +67,6 @@ public class TimesheetCalculatorServiceBreakTest
             durationBreak,
             breakIsPaid,
             isHoliday,
-            holidayIsPaid: true,
             ref accumulated,
             TimeLimits.DefaultTimeLimits.MaxHoursWeek,
             TimeLimits.DefaultTimeLimits.MaxHoursWeek);

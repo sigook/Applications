@@ -35,8 +35,6 @@ public class WorkerWeekTimeSheetModel
     [JsonIgnore]
     public bool IsHoliday { get; set; }
     [JsonIgnore]
-    public bool HolidayIsPaid { get; set; }
-    [JsonIgnore]
     public bool IsPaid { get; set; }
     [JsonIgnore]
     public TimeSpan OvertimeStartsAfter { get; set; }

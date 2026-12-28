@@ -74,7 +74,7 @@ public class InvoicesControllerTest(SeededWebApplicationFactory<InvoicesControll
     }
 
     [Fact]
-    public async Task Post_WorkedHoliday_BilledAtHolidayRateWhenCompanyAndRequestPayHolidays()
+    public async Task Post_WorkedHoliday_BilledAtHolidayRateWhenCompanyPaysHolidays()
     {
         await PostInvoice(_data.ForHolidayPaid);
         var totals = await Context.InvoiceTotals.AsNoTracking()
@@ -83,13 +83,16 @@ public class InvoicesControllerTest(SeededWebApplicationFactory<InvoicesControll
     }
 
     [Fact]
-    public async Task Post_WorkedHoliday_BilledAsRegularWhenCompanyDoesNotPayHolidays()
+    public async Task Post_WorkedHoliday_BilledAtHolidayRateWhenCompanyDoesNotPayHolidays()
     {
         await PostInvoice(_data.ForHolidayNotPaid);
         var totals = await Context.InvoiceTotals.AsNoTracking()
             .Where(t => t.Invoice.CompanyProfileId == _data.ForHolidayNotPaid.CompanyProfile.Id).ToListAsync();
-        Assert.DoesNotContain(totals, t => t.Holiday > 0);
-        Assert.Equal(16, totals.Where(t => t.Regular > 0).Sum(t => t.Quantity));
+        var holidayTotal = Assert.Single(totals, t => t.Holiday > 0);
+        Assert.Equal(8, holidayTotal.Quantity);
+        Assert.EndsWith("/ Holiday", holidayTotal.Description);
+        Assert.Equal(8, totals.Where(t => t.Regular > 0).Sum(t => t.Quantity));
+        Assert.False(await Context.Invoices.AnyAsync(i => i.CompanyProfileId == _data.ForHolidayNotPaid.CompanyProfile.Id && i.Holidays.Any()));
     }
 
     [Fact]

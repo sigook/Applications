@@ -30,7 +30,7 @@ How worked hours are captured (clock in/out, manual entry), approved, and broken
 | `Comment` | string | The `Comments` sent by the agency/company form when present; otherwise the audit text `"Created and approved by {user}"` / `"Updated and approved by {user}"` |
 | `WorkerRequestId`, `TimeSheetTotal`, `TimeSheetTotalPayroll` | | Links to the worker booking and computed totals |
 
-`BreakIsPaid`, `DurationBreak`, `HolidayIsPaid`, `OvertimeStartsAfter`, `WorkerRate` are **not** on the entity — they are joined from the Request/CompanyProfile into the calculation models (`TimeSheetApprovedPayrollModel`, etc.). `OvertimeStartsAfter` defaults to `CompanyProfile.OvertimeStartsAfter` (44 h), overridable per `CompanyProfileJobPositionRate`, with `ProvinceSetting.OvertimeStartsAfter` in between (fallback chain `JobPositionRate → ProvinceSetting → CompanyProfile`).
+`BreakIsPaid`, `DurationBreak`, `OvertimeStartsAfter`, `WorkerRate` are **not** on the entity — they are joined from the Request/CompanyProfile into the calculation models (`TimeSheetApprovedPayrollModel`, etc.). `OvertimeStartsAfter` defaults to `CompanyProfile.OvertimeStartsAfter` (44 h), overridable per `CompanyProfileJobPositionRate`, with `ProvinceSetting.OvertimeStartsAfter` in between (fallback chain `JobPositionRate → ProvinceSetting → CompanyProfile`).
 
 ---
 
@@ -111,7 +111,9 @@ Pay stubs, invoices, subcontractor reports and the holiday-pay base all pass the
 
 ### 2. Holiday gate
 
-Hours become `HolidayHours` only when `IsHoliday && HolidayIsPaid` (TimesheetCalculatorService.cs:99). In that case all hours of the day are holiday hours and are **not** added to the weekly accumulator. A holiday with `HolidayIsPaid = false` is processed as a normal day. `HolidayIsPaid` is resolved in two steps: the company must pay holidays (`CompanyProfile.PaidHolidays`, the "Paid holidays" checkbox in the client settings) **and** the request must pay them (`Request.HolidayIsPaid`). `TimeSheetRepository` projects `CompanyProfile.PaidHolidays && Request.HolidayIsPaid` into every payroll, subcontractor and worker-activity model, and `RequestRepository` projects the same expression into the request detail shown in Sigook.Web and Sigook.App. `RequestService` also stores `Request.HolidayIsPaid = false` whenever the company does not pay holidays; in the agency request form the "Holiday is paid" switch is disabled for those companies (`RequestLookupModel.CompanyPaidHolidays`). Company-created requests ignore the value sent by the company and take the company setting; the agency can turn it off when approving. Provinces have no holiday setting. (Invoices and pay stubs both honor the flag.)
+Every hour worked on a day with `IsHoliday` becomes `HolidayHours` and is **not** added to the weekly accumulator. Worked holidays are always paid and billed at the holiday multiplier (1.5×): neither `CompanyProfile.PaidHolidays` nor `Request.HolidayIsPaid` changes that.
+
+The settings mean something else: `CompanyProfile.PaidHolidays` (the "Paid holidays" checkbox in the client settings) decides whether the company is charged for holidays **not** worked (see `BILLING_RULES.md`). `Request.HolidayIsPaid` is informational: it is shown in the request detail of Sigook.Web and Sigook.App as `CompanyProfile.PaidHolidays && Request.HolidayIsPaid` (`RequestRepository`) and enters no calculation. `RequestService` stores it as `false` whenever the company does not pay holidays; in the agency request form the "Holiday is paid" switch is disabled for those companies (`RequestLookupModel.CompanyPaidHolidays`). Company-created requests ignore the value sent by the company and take the company setting; the agency can turn it off when approving. Provinces have no holiday setting.
 
 ### 3. Weekly accumulation — per Worker + Week + Request
 
@@ -149,7 +151,7 @@ Pay consequences (worked at 1.5×, not-worked "/20" entitlement) are documented 
 
 ## Provincial Overtime Thresholds (legal reference only)
 
-The code applies a single weekly `OvertimeStartsAfter` threshold plus the global 44 h `MaxHoursWeek`. The threshold is resolved per timesheet as `JobPositionRate → ProvinceSetting → CompanyProfile` (`TimeSheetRepository.cs:181-186, :227-231, :275-279, :324-328`): provinces **are** modeled via `ProvinceSetting`, but only as a single weekly threshold — no daily rules. `ProvinceSetting.PaidHolidays` participates in the same fallback for payroll (`TimeSheetRepository.cs:236-237`). The table below is legal reference for seeding `ProvinceSetting`:
+The code applies a single weekly `OvertimeStartsAfter` threshold plus the global 44 h `MaxHoursWeek`. The threshold is resolved per timesheet as `JobPositionRate → ProvinceSetting → CompanyProfile` (`TimeSheetRepository.cs:181-186, :227-231, :275-279, :324-328`): provinces **are** modeled via `ProvinceSetting`, but only as a single weekly threshold — no daily rules. The table below is legal reference for seeding `ProvinceSetting`:
 
 | Province | Weekly OT threshold |
 |----------|---------------------|

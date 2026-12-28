@@ -390,7 +390,6 @@ public class InvoiceService(
             item.DurationBreak,
             item.BreakIsPaid,
             isHoliday: isHoliday,
-            item.HolidayIsPaid,
             ref accumulatedRegularHours,
             item.OvertimeStartsAfter,
             timeLimits.MaxHoursWeek);

@@ -248,7 +248,6 @@ public class PayStubService(
                         ts.DurationBreak,
                         ts.BreakIsPaid,
                         ts.IsHoliday,
-                        ts.HolidayIsPaid,
                         ref accumulatedHours,
                         overtimeStartsAfter,
                         timeLimits.MaxHoursWeek);

@@ -59,7 +59,7 @@ public class TimesheetCalculatorService(
     /// <summary>
     /// Calculates the hours breakdown for a single timesheet entry.
     /// Consolidates logic from TimeSheetTotalCalculator.Calculate() and InvoiceService.CalculateHoursForItem().
-    /// Supports: BreakIsPaid, HolidayIsPaid, OtherRegularHours (two-threshold system).
+    /// Supports: BreakIsPaid, OtherRegularHours (two-threshold system).
     /// Does NOT support: NightShift (deprecated).
     /// </summary>
     public TimeSheetHoursBreakdown CalculateHoursBreakdown(
@@ -68,7 +68,6 @@ public class TimesheetCalculatorService(
         TimeSpan durationBreak,
         bool breakIsPaid,
         bool isHoliday,
-        bool holidayIsPaid,
         ref TimeSpan accumulatedHours,
         TimeSpan overtimeStartsFrom,
         TimeSpan maxHoursWeek)
@@ -79,8 +78,8 @@ public class TimesheetCalculatorService(
         var totalHours = (timeOut - timeIn).Subtract(breakIsPaid ? TimeSpan.Zero : durationBreak);
         if (totalHours < TimeSpan.Zero) totalHours = TimeSpan.Zero;
 
-        // Step 2: If holiday and paid, all hours go to holiday (don't accumulate)
-        if (isHoliday && holidayIsPaid)
+        // Step 2: If holiday, all hours go to holiday (don't accumulate)
+        if (isHoliday)
         {
             breakdown.HolidayHours = totalHours;
             breakdown.RegularHours = TimeSpan.Zero;
@@ -201,7 +200,6 @@ public class TimesheetCalculatorService(
                         ts.DurationBreak,
                         ts.BreakIsPaid,
                         ts.IsHoliday,
-                        ts.HolidayIsPaid,
                         ref accumulatedHours,
                         ts.OvertimeStartsAfter,
                         timeLimits.MaxHoursWeek);

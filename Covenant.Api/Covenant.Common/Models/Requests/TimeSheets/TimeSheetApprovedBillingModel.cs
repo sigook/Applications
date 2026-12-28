@@ -9,7 +9,6 @@ public class TimeSheetApprovedBillingModel : ITimeSheetHoursCalculable
     public decimal AgencyRate { get; set; }
     public bool BreakIsPaid { get; set; }
     public TimeSpan DurationBreak { get; set; }
-    public bool HolidayIsPaid { get; set; }
     public Guid WorkerId { get; set; }
     public Guid TimeSheetId { get; set; }
     public double Week { get; set; }

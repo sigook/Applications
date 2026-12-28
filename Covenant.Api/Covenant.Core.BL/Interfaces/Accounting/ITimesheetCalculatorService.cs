@@ -14,7 +14,6 @@ public interface ITimesheetCalculatorService
         TimeSpan durationBreak,
         bool breakIsPaid,
         bool isHoliday,
-        bool holidayIsPaid,
         ref TimeSpan accumulatedHours,
         TimeSpan overtimeStartsFrom,
         TimeSpan maxHoursWeek);

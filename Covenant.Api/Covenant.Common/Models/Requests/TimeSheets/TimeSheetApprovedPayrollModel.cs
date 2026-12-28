@@ -6,7 +6,6 @@ public class TimeSheetApprovedPayrollModel(
     decimal workerRate,
     bool breakIsPaid,
     TimeSpan durationBreak,
-    bool holidayIsPaid,
     Guid workerId,
     Guid workerProfileId,
     Guid timeSheetId,
@@ -30,7 +29,6 @@ public class TimeSheetApprovedPayrollModel(
     public decimal WorkerRate { get; } = workerRate;
     public bool BreakIsPaid { get; } = breakIsPaid;
     public TimeSpan DurationBreak { get; } = durationBreak;
-    public bool HolidayIsPaid { get; } = holidayIsPaid;
     public Guid WorkerId { get; } = workerId;
     public Guid WorkerProfileId { get; } = workerProfileId;
     public Guid TimeSheetId { get; } = timeSheetId;

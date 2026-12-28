@@ -227,7 +227,7 @@ Entering a weekly total on the punch card calendar (`CalendarPunchCard.vue`, `us
 
 ### Step 3: Hours breakdown
 
-Regular / overtime / holiday hour classification is computed by `TimesheetCalculatorService` (`Covenant.Core.BL/Services/Accounting/TimesheetCalculatorService.cs`) when pay stubs and invoices are generated. Rules (44-hour OT threshold, holiday handling, `HolidayIsPaid`) are documented in `.docs/business/TIMESHEET_RULES.md`. Night shift is never computed anywhere; do not add night-shift logic.
+Regular / overtime / holiday hour classification is computed by `TimesheetCalculatorService` (`Covenant.Core.BL/Services/Accounting/TimesheetCalculatorService.cs`) when pay stubs and invoices are generated. Rules (44-hour OT threshold, holiday handling) are documented in `.docs/business/TIMESHEET_RULES.md`. Night shift is never computed anywhere; do not add night-shift logic.
 
 ### Worker view: Activity
 
@@ -302,7 +302,7 @@ Key facts (full rules in `BILLING_RULES.md`):
 - Invoice subtotal = timesheets (at `AgencyRate`) + additional items + holidays − discounts; tax = `strategy.CalculateTax`.
 - Vacations and bonus are **not** billed — the invoice has no such columns (vacation 4% is a pay-stub concept).
 - HST is a single global configuration rate, not per-province.
-- Worked holidays are billed and paid at holiday rate only when the timesheet's `HolidayIsPaid` is true (`CompanyProfile.PaidHolidays && Request.HolidayIsPaid`); invoices and pay stubs apply the same rule.
+- Worked holidays are always billed and paid at the holiday rate, whatever the company and request holiday settings say; invoices and pay stubs apply the same rule.
 
 Delivery and management:
 

@@ -119,7 +119,6 @@ public class PayStubServiceTest
             workerRate: rate,
             breakIsPaid: false,
             durationBreak: TimeSpan.Zero,
-            holidayIsPaid: false,
             workerId: workerId,
             workerProfileId: workerId,
             timeSheetId: Guid.NewGuid(),

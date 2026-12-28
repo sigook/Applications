@@ -76,7 +76,6 @@ public class WorkerActivityService(
             timeSheet.DurationBreak,
             timeSheet.BreakIsPaid,
             timeSheet.IsHoliday,
-            timeSheet.HolidayIsPaid,
             ref accumulated,
             timeSheet.OvertimeStartsAfter,
             timeLimits.MaxHoursWeek);

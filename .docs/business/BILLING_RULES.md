@@ -123,7 +123,7 @@ Some older invoices have `InvoiceTotals` rows with zero quantity/amounts and a n
 
 ## Timesheet Line Items — `InvoiceService.ProcessTimesheets`
 
-Timesheets are grouped by **`Week + WorkerId + RequestId`** and processed in date order with a running `accumulatedRegularHours` per group. Hours come from `TimesheetCalculatorService.CalculateHoursBreakdown`, called via `InvoiceService.CalculateHoursForItem` with the request's `BreakIsPaid` and the timesheet's `HolidayIsPaid` (`CompanyProfile.PaidHolidays && Request.HolidayIsPaid`, see worked holiday below). Timesheets without both `TimeInApproved` and `TimeOutApproved` produce an empty breakdown (no charge).
+Timesheets are grouped by **`Week + WorkerId + RequestId`** and processed in date order with a running `accumulatedRegularHours` per group. Hours come from `TimesheetCalculatorService.CalculateHoursBreakdown`, called via `InvoiceService.CalculateHoursForItem` with the request's `BreakIsPaid`; whether the day is a holiday comes from the `Holiday` catalog (see worked holiday below). Timesheets without both `TimeInApproved` and `TimeOutApproved` produce an empty breakdown (no charge).
 
 One line item (`InvoiceTotal`) is emitted per non-zero bucket per timesheet, each linked to a `TimeSheetTotal` entity:
 
@@ -147,7 +147,7 @@ Notes:
 `TimesheetCalculatorService.CalculateHoursBreakdown` (shared by invoices, pay stubs and subcontractor reports):
 
 1. `totalHours = TimeOut − TimeIn`, minus `DurationBreak` when the break is **not** paid (`BreakIsPaid = false`), clamped at zero (see `TIMESHEET_RULES.md`). Invoices read the request's `BreakIsPaid` (`InvoiceService.CalculateHoursForItem`), so an unpaid break is deducted from both the invoice and the pay stub, and a paid break is billed and paid in full.
-2. If `isHoliday && holidayIsPaid`: **all** hours become `HolidayHours`; the day does not feed the overtime accumulator; return.
+2. If `isHoliday`: **all** hours become `HolidayHours`; the day does not feed the overtime accumulator; return.
 3. Otherwise add `totalHours` to the running per-group accumulator.
 4. `OvertimeHours` = the portion of this day's hours past the `OvertimeStartsAfter` threshold (accumulated basis — `CalculateExcessHours`).
 5. `OtherRegularHours` = hours past `timeLimits.MaxHoursWeek` that are not already overtime (the two-threshold system). Billed at the plain regular rate.
@@ -165,9 +165,9 @@ Overtime accumulates **per Worker + Week + Request**, not per worker globally. A
 
 ### a) Worked holiday (worker clocked in on the holiday)
 
-`TimesheetCalculatorService.CalculateHoursBreakdown`: when `isHoliday && holidayIsPaid`, **all** of the day's hours go to `HolidayHours`, nothing feeds the overtime accumulator. `ProcessTimesheets` bills them at `AgencyRate × rates.Holiday`. Applies to every agency, Canada and USA alike.
+`TimesheetCalculatorService.CalculateHoursBreakdown`: when `isHoliday`, **all** of the day's hours go to `HolidayHours`, nothing feeds the overtime accumulator. `ProcessTimesheets` bills them at `AgencyRate × rates.Holiday`. Applies to every agency, Canada and USA alike.
 
-**Same rule as pay stubs:** `InvoiceService.CalculateHoursForItem` passes the timesheet's `HolidayIsPaid` (`CompanyProfile.PaidHolidays && Request.HolidayIsPaid`, projected by `TimeSheetRepository.GetTimeSheetForCreatingInvoice`). When the company does not pay holidays, or the request is marked as not paying them, worked-holiday hours are billed as a normal day (regular/overtime), exactly as they are paid on the pay stub.
+**Same rule as pay stubs:** hours worked on a holiday are always billed at the holiday multiplier, exactly as they are paid on the pay stub. `CompanyProfile.PaidHolidays` and `Request.HolidayIsPaid` do not affect worked hours; `PaidHolidays` only controls the charge for holidays **not** worked (flow b).
 
 ### b) Public Holiday Pay (statutory holiday NOT worked)
 
@@ -194,7 +194,8 @@ Both flows mirror the dual-guard design on the payroll side — see `PAYROLL_RUL
 
 | Aspect | Invoice (company charge) | Pay stub (worker pay) |
 |--------|--------------------------|----------------------|
-| Worked holiday honors `HolidayIsPaid`? | Yes — uses `ts.HolidayIsPaid` (`CompanyProfile.PaidHolidays && Request.HolidayIsPaid`) | Yes — same value |
+| Worked holiday | Always `AgencyRate × rates.Holiday` | Always `WorkerRate × rates.Holiday` |
+| Not-worked holiday depends on `CompanyProfile.PaidHolidays`? | Yes | No |
 | Not-worked base | `Regular + OtherRegular` **company charges** (AgencyRate) / 20, capped 176h | Full worker gross incl. OT/holiday/missing + 4% vacations, / 20 |
 | Rate preserved | AgencyRate (markup kept) | WorkerRate |
 | Double-billing guard | `alreadyBilled` `InvoiceHoliday` exclusion (plus `TimeSheetTotal == null` on qualifying timesheets) | Dual guard on payroll side (see `PAYROLL_RULES.md`) |
