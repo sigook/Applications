@@ -66,6 +66,29 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
     }
 
     [Fact]
+    public async Task Generate_PaysWorkedHolidayAtHolidayRate_WhenHolidayWasAddedAfterTheTimeSheet()
+    {
+        PaidWorker worker = _data.ForLateHoliday;
+        CovenantContext context = Context;
+        Assert.False(await context.TimeSheets.AnyAsync(t => worker.TimeSheetIds.Contains(t.Id) && t.IsHoliday));
+        context.Holidays.Add(new Holiday(Data.LateHoliday, _data.CountryCode));
+        await context.SaveChangesAsync();
+
+        HttpResponseMessage response = await Generate(worker.WorkerId);
+
+        response.EnsureSuccessStatusCode();
+        var payStub = await context.PayStubs.AsNoTracking()
+            .Include(p => p.Items)
+            .SingleAsync(p => p.WorkerProfileId == worker.Profile.Id);
+        PayStubItemAssert(
+            payStub.Items.Single(i => i.Type == PayStubItemType.StatutoryWorkedHoliday),
+            PayStubItemType.StatutoryWorkedHoliday,
+            8,
+            Data.WorkerRate * Rates.DefaultRates.Holiday);
+        PayStubItemAssert(payStub.Items.Single(i => i.Type == PayStubItemType.Regular), PayStubItemType.Regular, 8, Data.WorkerRate);
+    }
+
+    [Fact]
     public async Task UsaAgencyWorker_IsNotReady_AndGenerateCreatesNothing()
     {
         PaidWorker worker = _data.ForUsaAgency;
@@ -384,13 +407,14 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
         public Guid WorkerId => Profile.WorkerId;
         public Guid[] TimeSheetIds => [.. timeSheets.Select(t => t.Id)];
 
-        public PaidWorker(Agency agency, CompanyProfile company, City city, string key, bool approved = true)
+        public PaidWorker(Agency agency, CompanyProfile company, City city, string key, bool approved = true, DateTime? firstDay = null)
         {
             Profile = FakeData.FakeWorkerProfile(agency, $"{key}@paystub-worker.com", city);
             request = new Request(company, FakeData.FakeJobPositionRate(company, rate: 30, workerRate: Data.WorkerRate));
             request.UpdateJobLocation(FakeData.FakeLocation(city), false);
             workerRequest = WorkerRequest.AgencyBook(Profile.Id, request.Id);
-            timeSheets = [Day(workerRequest, Data.FakeNow, approved), Day(workerRequest, Data.FakeNow.AddDays(1), approved)];
+            var start = firstDay ?? Data.FakeNow;
+            timeSheets = [Day(workerRequest, start, approved), Day(workerRequest, start.AddDays(1), approved)];
         }
 
         private static TimeSheet Day(WorkerRequest workerRequest, DateTime date, bool approved)
@@ -415,6 +439,7 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
         public static readonly Guid AgencyId = Guid.NewGuid();
         public static readonly Guid UsaAgencyId = Guid.NewGuid();
         public static readonly DateTime FakeNow = new(2019, 01, 08);
+        public static readonly DateTime LateHoliday = new(2019, 03, 12);
         public const decimal WorkerRate = 20m;
 
         public static string PdfUrl(string fileName) => $"https://blob/paystubs/{fileName}";
@@ -422,10 +447,12 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
         private readonly City city;
         private readonly Agency agency;
         private readonly CompanyProfile company;
+        public string CountryCode => city.Province.Country.Code;
         private readonly City usaCity;
         private readonly CompanyProfile usaCompany;
 
         public PaidWorker ForGenerate { get; }
+        public PaidWorker ForLateHoliday { get; }
         public PaidWorker ForUsaAgency { get; }
         public PaidWorker ForGenerateTwice { get; }
         public PaidWorker WithoutApprovedTime { get; }
@@ -437,7 +464,7 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
         public PaidWorker ForRegenerate { get; }
         public PaidWorker ForYtd { get; }
 
-        private PaidWorker[] Workers => [ForGenerate, ForUsaAgency, ForGenerateTwice, WithoutApprovedTime, ForList, ForFile, ForDelete, ForManual, ForPdf, ForRegenerate, ForYtd];
+        private PaidWorker[] Workers => [ForGenerate, ForLateHoliday, ForUsaAgency, ForGenerateTwice, WithoutApprovedTime, ForList, ForFile, ForDelete, ForManual, ForPdf, ForRegenerate, ForYtd];
 
         public Data()
         {
@@ -445,6 +472,7 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
             agency = FakeData.FakeAgency(AgencyId, city);
             company = FakeData.FakeCompanyProfile(agency, city: city, companyEmail: "paystubs@company.com");
             ForGenerate = new PaidWorker(agency, company, city, "generate");
+            ForLateHoliday = new PaidWorker(agency, company, city, "late-holiday", firstDay: LateHoliday);
             usaCity = FakeData.FakeCity(FakeData.FakeProvince(FakeData.FakeCountry("USA")));
             Agency usaAgency = FakeData.FakeAgency(UsaAgencyId, usaCity);
             usaCompany = FakeData.FakeCompanyProfile(usaAgency, city: usaCity, companyEmail: "paystubs-usa@company.com");

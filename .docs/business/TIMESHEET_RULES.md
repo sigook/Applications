@@ -17,7 +17,7 @@ How worked hours are captured (clock in/out, manual entry), approved, and broken
 | Field | Type | Notes |
 |-------|------|-------|
 | `Date` | DateTime | Work day |
-| `IsHoliday` | bool | Set automatically from the `Holiday` catalog at creation |
+| `IsHoliday` | bool | Set automatically from the `Holiday` catalog at creation. Informational only: calculations look the day up in the catalog (see Holiday gate) |
 | `TimeIn` / `TimeOut` | DateTime / DateTime? | Normalized: `TimeIn` is always midnight of `Date`, `TimeOut = TimeIn + hours` |
 | `TimeInApproved` / `TimeOutApproved` | DateTime? | What payroll/billing actually use |
 | `ClockIn` / `ClockOut` | DateTime? | Raw punch timestamps |
@@ -111,7 +111,7 @@ Pay stubs, invoices, subcontractor reports and the holiday-pay base all pass the
 
 ### 2. Holiday gate
 
-Every hour worked on a day with `IsHoliday` becomes `HolidayHours` and is **not** added to the weekly accumulator. Worked holidays are always paid and billed at the holiday multiplier (1.5×): neither `CompanyProfile.PaidHolidays` nor `Request.HolidayIsPaid` changes that.
+Every hour worked on a day that is in the `Holiday` catalog (date + country of the job location) becomes `HolidayHours` and is **not** added to the weekly accumulator. Worked holidays are always paid and billed at the holiday multiplier (1.5×): neither `CompanyProfile.PaidHolidays` nor `Request.HolidayIsPaid` changes that.
 
 The settings mean something else: `CompanyProfile.PaidHolidays` (the "Paid holidays" checkbox in the client settings) decides whether the company is charged for holidays **not** worked (see `BILLING_RULES.md`). `Request.HolidayIsPaid` is informational: it is shown in the request detail of Sigook.Web and Sigook.App as `CompanyProfile.PaidHolidays && Request.HolidayIsPaid` (`RequestRepository`) and enters no calculation. `RequestService` stores it as `false` whenever the company does not pay holidays; in the agency request form the "Holiday is paid" switch is disabled for those companies (`RequestLookupModel.CompanyPaidHolidays`). Company-created requests ignore the value sent by the company and take the company setting; the agency can turn it off when approving. Provinces have no holiday setting.
 
@@ -141,7 +141,7 @@ Excess is computed by `CalculateExcessHours` (TimesheetCalculatorService.cs:144-
 
 ## Statutory Holidays
 
-Holidays are **database catalog rows**, not code: `Holiday` table queried by date + country code (`CatalogRepository.IsHoliday`, CatalogRepository.cs:150; `GetHolidaysInWeek`, :152-160). `TimeSheet.IsHoliday` is stamped automatically at creation/clock-in.
+Holidays are **database catalog rows**, not code: `Holiday` table queried by date + country code (`CatalogRepository.IsHoliday`, CatalogRepository.cs:150; `GetHolidaysInWeek`, :152-160). `TimeSheet.IsHoliday` is stamped automatically at creation/clock-in and is not updated when the catalog changes, so pay stubs, invoices, subcontractor reports, the holiday-pay base and the worker weekly hours all read the catalog instead. A holiday added after the timesheet was created is therefore still paid and billed at 1.5×, as long as the pay stub or invoice has not been generated yet.
 
 Canadian statutory holidays typically seeded in the catalog: New Year's Day, Good Friday, Victoria Day, Canada Day, Civic Holiday, Labour Day, Thanksgiving, Christmas Day, Boxing Day (plus provincial ones like Family Day). The DB table is authoritative — verify there before assuming a date is a holiday.
 
