@@ -35,7 +35,6 @@ public class PayStubService(
     ISkipPayrollNumberRepository skipPayrollNumberRepository,
     IMediator mediator,
     Rates rates,
-    TimeLimits timeLimits,
     IPayrollDocumentAdapter payrollDocumentAdapter,
     TimeProvider timeProvider) : IPayStubService
 {
@@ -208,7 +207,6 @@ public class PayStubService(
 
         var workerProfileId = timesheets.First().WorkerProfileId;
         var typeOfWork = timesheets.First().TypeOfWork;
-        var overtimeStartsAfter = timesheets.First().OvertimeStartsAfter;
         var countryCode = timesheets.First().CountryCode;
 
         // Step 3: Process timesheets by week and request to calculate hours and wages
@@ -228,91 +226,70 @@ public class PayStubService(
         var reimbursementGroups = new Dictionary<string, decimal>();
         var otherDeductions = new List<PayStubOtherDeduction>();
 
-        var weekGroups = timesheets.GroupBy(t => t.Week).OrderBy(g => g.Key);
-        foreach (var week in weekGroups)
+        foreach (var (ts, hoursBreakdown, accumulatedHours) in calculatorService.CalculateHours(timesheets))
         {
-            // Step 3.1: Group by RequestId for overtime accumulation per request
-            var requestGroups = week.GroupBy(t => t.RequestId);
-            foreach (var request in requestGroups)
+            // Calculate amounts for each hour type
+            var workerRate = ts.WorkerRate;
+            var missingRateWorker = ts.MissingRateWorker <= decimal.Zero ? workerRate : ts.MissingRateWorker;
+
+            var regularAmount = calculatorService.CalculateRegularAmount(workerRate, hoursBreakdown.RegularHours.TotalHours).DefaultMoneyRound();
+            var otherRegularAmount = calculatorService.CalculateRegularAmount(workerRate, hoursBreakdown.OtherRegularHours.TotalHours).DefaultMoneyRound();
+            var overtimeAmount = calculatorService.CalculateOvertimeAmount(workerRate, rates.OverTime, hoursBreakdown.OvertimeHours.TotalHours).DefaultMoneyRound();
+            var holidayAmount = calculatorService.CalculateHolidayAmount(workerRate, rates.Holiday, hoursBreakdown.HolidayHours.TotalHours).DefaultMoneyRound();
+            var missingAmount = calculatorService.CalculateMissingAmount(missingRateWorker, ts.MissingHours.TotalHours).DefaultMoneyRound();
+            var missingOvertimeAmount = calculatorService.CalculateOvertimeAmount(missingRateWorker, rates.OverTime, ts.MissingHoursOvertime.TotalHours).DefaultMoneyRound();
+
+            // Create TimeSheetTotalPayroll entity
+            var timeSheetTotal = calculatorService.CreateTimeSheetTotalPayrollEntity(
+                ts.TimeSheetId, hoursBreakdown, accumulatedHours);
+
+            // Accumulate hours by rate for PayStubItem creation
+            if (regularAmount > 0)
+                Accumulate(regularByRate, workerRate, hoursBreakdown.RegularHours.TotalHours);
+            if (otherRegularAmount > 0)
+                Accumulate(otherRegularByRate, workerRate, hoursBreakdown.OtherRegularHours.TotalHours);
+            if (overtimeAmount > 0)
+                Accumulate(overtimeByRate, rates.OverTime * workerRate, hoursBreakdown.OvertimeHours.TotalHours);
+            if (holidayAmount > 0)
+                Accumulate(workedHolidayByRate, rates.Holiday * workerRate, hoursBreakdown.HolidayHours.TotalHours);
+            if (missingAmount > 0)
+                Accumulate(missingByRate, missingRateWorker, ts.MissingHours.TotalHours);
+            if (missingOvertimeAmount > 0)
+                Accumulate(missingOvertimeByRate, rates.OverTime * missingRateWorker, ts.MissingHoursOvertime.TotalHours);
+
+            // Accumulate extras (bonus, reimbursements, deductions)
+            if (ts.BonusOrOthers > 0)
             {
-                // Step 3.2: Process each day in order
-                var accumulatedHours = TimeSpan.Zero;
-                foreach (var ts in request.OrderBy(t => t.Date))
-                {
-                    if (!ts.TimeInApproved.HasValue || !ts.TimeOutApproved.HasValue) continue;
-
-                    // Calculate hours breakdown
-                    var hoursBreakdown = calculatorService.CalculateHoursBreakdown(
-                        ts.TimeInApproved.Value,
-                        ts.TimeOutApproved.Value,
-                        ts.DurationBreak,
-                        ts.BreakIsPaid,
-                        ts.IsHoliday,
-                        ref accumulatedHours,
-                        overtimeStartsAfter,
-                        timeLimits.MaxHoursWeek);
-
-                    // Calculate amounts for each hour type
-                    var workerRate = ts.WorkerRate;
-                    var missingRateWorker = ts.MissingRateWorker <= decimal.Zero ? workerRate : ts.MissingRateWorker;
-
-                    var regularAmount = calculatorService.CalculateRegularAmount(workerRate, hoursBreakdown.RegularHours.TotalHours).DefaultMoneyRound();
-                    var otherRegularAmount = calculatorService.CalculateRegularAmount(workerRate, hoursBreakdown.OtherRegularHours.TotalHours).DefaultMoneyRound();
-                    var overtimeAmount = calculatorService.CalculateOvertimeAmount(workerRate, rates.OverTime, hoursBreakdown.OvertimeHours.TotalHours).DefaultMoneyRound();
-                    var holidayAmount = calculatorService.CalculateHolidayAmount(workerRate, rates.Holiday, hoursBreakdown.HolidayHours.TotalHours).DefaultMoneyRound();
-                    var missingAmount = calculatorService.CalculateMissingAmount(missingRateWorker, ts.MissingHours.TotalHours).DefaultMoneyRound();
-                    var missingOvertimeAmount = calculatorService.CalculateOvertimeAmount(missingRateWorker, rates.OverTime, ts.MissingHoursOvertime.TotalHours).DefaultMoneyRound();
-
-                    // Create TimeSheetTotalPayroll entity
-                    var timeSheetTotal = calculatorService.CreateTimeSheetTotalPayrollEntity(
-                        ts.TimeSheetId, hoursBreakdown, accumulatedHours);
-
-                    // Accumulate hours by rate for PayStubItem creation
-                    if (regularAmount > 0)
-                        Accumulate(regularByRate, workerRate, hoursBreakdown.RegularHours.TotalHours);
-                    if (otherRegularAmount > 0)
-                        Accumulate(otherRegularByRate, workerRate, hoursBreakdown.OtherRegularHours.TotalHours);
-                    if (overtimeAmount > 0)
-                        Accumulate(overtimeByRate, rates.OverTime * workerRate, hoursBreakdown.OvertimeHours.TotalHours);
-                    if (holidayAmount > 0)
-                        Accumulate(workedHolidayByRate, rates.Holiday * workerRate, hoursBreakdown.HolidayHours.TotalHours);
-                    if (missingAmount > 0)
-                        Accumulate(missingByRate, missingRateWorker, ts.MissingHours.TotalHours);
-                    if (missingOvertimeAmount > 0)
-                        Accumulate(missingOvertimeByRate, rates.OverTime * missingRateWorker, ts.MissingHoursOvertime.TotalHours);
-
-                    // Accumulate extras (bonus, reimbursements, deductions)
-                    if (ts.BonusOrOthers > 0)
-                    {
-                        var key = ts.BonusOrOthersDescription ?? "Bonus";
-                        if (!bonusGroups.ContainsKey(key)) bonusGroups[key] = 0;
-                        bonusGroups[key] += ts.BonusOrOthers;
-                    }
-                    if (ts.Reimbursements > 0)
-                    {
-                        var key = ts.ReimbursementsDescription ?? "Reimbursement";
-                        if (!reimbursementGroups.ContainsKey(key)) reimbursementGroups[key] = 0;
-                        reimbursementGroups[key] += ts.Reimbursements;
-                    }
-                    if (ts.DeductionsOthers > 0)
-                    {
-                        otherDeductions.Add(PayStubOtherDeduction.CreateDefaultDeduction(ts.DeductionsOthers, ts.DeductionsOthersDescription));
-                    }
-
-                    // Create wage detail linked to TimeSheetTotalPayroll
-                    allWageDetails.Add(new PayStubWageDetail(
-                        workerRate: workerRate,
-                        regular: regularAmount,
-                        otherRegular: otherRegularAmount,
-                        missing: missingAmount,
-                        missingOvertime: missingOvertimeAmount,
-                        nightShift: 0,
-                        holiday: holidayAmount,
-                        overtime: overtimeAmount,
-                        timeSheetTotalId: timeSheetTotal.Id).AttachTimeSheetTotal(timeSheetTotal));
-                }
+                var key = ts.BonusOrOthersDescription ?? "Bonus";
+                if (!bonusGroups.ContainsKey(key)) bonusGroups[key] = 0;
+                bonusGroups[key] += ts.BonusOrOthers;
+            }
+            if (ts.Reimbursements > 0)
+            {
+                var key = ts.ReimbursementsDescription ?? "Reimbursement";
+                if (!reimbursementGroups.ContainsKey(key)) reimbursementGroups[key] = 0;
+                reimbursementGroups[key] += ts.Reimbursements;
+            }
+            if (ts.DeductionsOthers > 0)
+            {
+                otherDeductions.Add(PayStubOtherDeduction.CreateDefaultDeduction(ts.DeductionsOthers, ts.DeductionsOthersDescription));
             }
 
+            // Create wage detail linked to TimeSheetTotalPayroll
+            allWageDetails.Add(new PayStubWageDetail(
+                workerRate: workerRate,
+                regular: regularAmount,
+                otherRegular: otherRegularAmount,
+                missing: missingAmount,
+                missingOvertime: missingOvertimeAmount,
+                nightShift: 0,
+                holiday: holidayAmount,
+                overtime: overtimeAmount,
+                timeSheetTotalId: timeSheetTotal.Id).AttachTimeSheetTotal(timeSheetTotal));
+        }
+
+        foreach (var week in timesheets.GroupBy(t => t.Date.Date.GetWeekEndingCurrentWeek()).OrderBy(g => g.Key))
+        {
             // Step 3.3: Get public holidays for this week
             var firstDateInWeek = week.First().Date;
             var holidaysInWeek = await catalogRepository.GetHolidaysInWeek(firstDateInWeek, countryCode);

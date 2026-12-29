@@ -71,7 +71,6 @@ public class GeneratePayStubHolidayPayTest
             Mock.Of<ISkipPayrollNumberRepository>(),
             Mock.Of<IMediator>(),
             rates,
-            timeLimits,
             Mock.Of<IPayrollDocumentAdapter>(),
             TimeProvider.System);
     }
@@ -203,7 +202,6 @@ public class GeneratePayStubHolidayPayTest
             workerId: WorkerId,
             workerProfileId: Guid.NewGuid(),
             timeSheetId: Guid.NewGuid(),
-            week: 1,
             date: day,
             timeInApproved: day.Date.AddHours(9),
             timeOutApproved: day.Date.AddHours(9 + hours),

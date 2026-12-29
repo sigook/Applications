@@ -120,6 +120,34 @@ public class TimesheetCalculatorService(
         return breakdown;
     }
 
+    public List<TimeSheetHours<T>> CalculateHours<T>(IEnumerable<T> timeSheets) where T : ITimeSheetHoursCalculable
+    {
+        var result = new List<TimeSheetHours<T>>();
+        var groups = timeSheets
+            .Where(ts => ts.TimeInApproved.HasValue && ts.TimeOutApproved.HasValue)
+            .GroupBy(ts => new { Week = ts.Date.Date.GetWeekEndingCurrentWeek(), ts.WorkerId, ts.RequestId });
+
+        foreach (var group in groups)
+        {
+            var accumulatedHours = TimeSpan.Zero;
+            foreach (var ts in group.OrderBy(t => t.Date))
+            {
+                var breakdown = CalculateHoursBreakdown(
+                    ts.TimeInApproved.Value,
+                    ts.TimeOutApproved.Value,
+                    ts.DurationBreak,
+                    ts.BreakIsPaid,
+                    ts.IsHoliday,
+                    ref accumulatedHours,
+                    ts.OvertimeStartsAfter,
+                    timeLimits.MaxHoursWeek);
+                result.Add(new TimeSheetHours<T>(ts, breakdown, accumulatedHours));
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>
     /// Calculates how many hours exceed the given threshold.
     /// Replicates TimeSheetTotalCalculator.OvertimeHours() logic.
@@ -185,38 +213,19 @@ public class TimesheetCalculatorService(
         var timesheets = await timeSheetRepository.GetApprovedTimeSheetsInRange(workerProfileId, lookbackStart, holidayWeekEnd);
         var regularWages = decimal.Zero;
         var totalWages = decimal.Zero;
-        foreach (var week in timesheets.GroupBy(t => t.Week))
+        foreach (var (ts, hoursBreakdown, _) in CalculateHours(timesheets))
         {
-            foreach (var request in week.GroupBy(t => t.RequestId))
-            {
-                var accumulatedHours = TimeSpan.Zero;
-                foreach (var ts in request.OrderBy(t => t.Date))
-                {
-                    if (!ts.TimeInApproved.HasValue || !ts.TimeOutApproved.HasValue) continue;
+            var missingRate = ts.MissingRateWorker <= decimal.Zero ? ts.WorkerRate : ts.MissingRateWorker;
 
-                    var hoursBreakdown = CalculateHoursBreakdown(
-                        ts.TimeInApproved.Value,
-                        ts.TimeOutApproved.Value,
-                        ts.DurationBreak,
-                        ts.BreakIsPaid,
-                        ts.IsHoliday,
-                        ref accumulatedHours,
-                        ts.OvertimeStartsAfter,
-                        timeLimits.MaxHoursWeek);
+            regularWages = regularWages
+                .Add(CalculateRegularAmount(ts.WorkerRate, hoursBreakdown.RegularHours.TotalHours))
+                .Add(CalculateRegularAmount(ts.WorkerRate, hoursBreakdown.OtherRegularHours.TotalHours))
+                .Add(CalculateMissingAmount(missingRate, ts.MissingHours.TotalHours));
 
-                    var missingRate = ts.MissingRateWorker <= decimal.Zero ? ts.WorkerRate : ts.MissingRateWorker;
-
-                    regularWages = regularWages
-                        .Add(CalculateRegularAmount(ts.WorkerRate, hoursBreakdown.RegularHours.TotalHours))
-                        .Add(CalculateRegularAmount(ts.WorkerRate, hoursBreakdown.OtherRegularHours.TotalHours))
-                        .Add(CalculateMissingAmount(missingRate, ts.MissingHours.TotalHours));
-
-                    totalWages = totalWages
-                        .Add(CalculateOvertimeAmount(ts.WorkerRate, rates.OverTime, hoursBreakdown.OvertimeHours.TotalHours))
-                        .Add(CalculateHolidayAmount(ts.WorkerRate, rates.Holiday, hoursBreakdown.HolidayHours.TotalHours))
-                        .Add(CalculateOvertimeAmount(missingRate, rates.OverTime, ts.MissingHoursOvertime.TotalHours));
-                }
-            }
+            totalWages = totalWages
+                .Add(CalculateOvertimeAmount(ts.WorkerRate, rates.OverTime, hoursBreakdown.OvertimeHours.TotalHours))
+                .Add(CalculateHolidayAmount(ts.WorkerRate, rates.Holiday, hoursBreakdown.HolidayHours.TotalHours))
+                .Add(CalculateOvertimeAmount(missingRate, rates.OverTime, ts.MissingHoursOvertime.TotalHours));
         }
         totalWages = totalWages.Add(regularWages).DefaultMoneyRound();
         regularWages = regularWages.DefaultMoneyRound();

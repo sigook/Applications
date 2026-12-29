@@ -123,7 +123,7 @@ Some older invoices have `InvoiceTotals` rows with zero quantity/amounts and a n
 
 ## Timesheet Line Items — `InvoiceService.ProcessTimesheets`
 
-Timesheets are grouped by **`Week + WorkerId + RequestId`** and processed in date order with a running `accumulatedRegularHours` per group. Hours come from `TimesheetCalculatorService.CalculateHoursBreakdown`, called via `InvoiceService.CalculateHoursForItem` with the request's `BreakIsPaid`; whether the day is a holiday comes from the `Holiday` catalog (see worked holiday below). Timesheets without both `TimeInApproved` and `TimeOutApproved` produce an empty breakdown (no charge).
+Timesheets are grouped by **`Week + WorkerId + RequestId`** and processed in date order with a running accumulator per group. Hours come from `TimesheetCalculatorService.CalculateHours`, the same method pay stubs use; whether the day is a holiday comes from the `Holiday` catalog (see worked holiday below). Timesheets without both `TimeInApproved` and `TimeOutApproved` are ignored.
 
 One line item (`InvoiceTotal`) is emitted per non-zero bucket per timesheet, each linked to a `TimeSheetTotal` entity:
 
@@ -132,13 +132,13 @@ One line item (`InvoiceTotal`) is emitted per non-zero bucket per timesheet, eac
 | Regular | `RegularHours + OtherRegularHours` | `hours × AgencyRate` |
 | Overtime | `OvertimeHours` | `hours × AgencyRate × rates.OverTime` |
 | Holiday (worked) | `HolidayHours` | `hours × AgencyRate × rates.Holiday` |
-| Missing Hours | `TimeSheet.MissingHours` | `hours × AgencyRate` |
-| Missing Overtime | `TimeSheet.MissingHoursOvertime` | `hours × AgencyRate × rates.OverTime` |
+| Missing Hours | `TimeSheet.MissingHours` | `hours × MissingRateAgency` (falls back to `AgencyRate` when ≤ 0) |
+| Missing Overtime | `TimeSheet.MissingHoursOvertime` | `hours × MissingRateAgency × rates.OverTime` (same fallback) |
 
 Notes:
 
 - `OtherRegularHours` (hours past `timeLimits.MaxHoursWeek` but under the overtime threshold — the two-threshold system) are billed at the plain regular rate, merged into the Regular line.
-- Missing hours are billed at the timesheet's `AgencyRate`. The `TimeSheet.MissingRateAgency` column exists but the current invoice pipeline does not read it (the pay-stub side has the analogous `MissingRateWorker` fallback).
+- Missing hours are billed at `TimeSheet.MissingRateAgency` when it is set, otherwise at the `AgencyRate`. Pay stubs apply the same rule with `MissingRateWorker` and `WorkerRate`. Lines are consolidated by description, so an invoice that mixes missing rates shows their average unit price; the total is exact.
 - `timesheetsSubtotal = Σ item.TotalGross` across all items.
 - For every timesheet, `timesheetsTax += timesheetGross × timesheet.Tax` (the request's job-location `LocationTax.Tax1`). Only the USA strategy reads this accumulator; Canada ignores it.
 
@@ -146,7 +146,7 @@ Notes:
 
 `TimesheetCalculatorService.CalculateHoursBreakdown` (shared by invoices, pay stubs and subcontractor reports):
 
-1. `totalHours = TimeOut − TimeIn`, minus `DurationBreak` when the break is **not** paid (`BreakIsPaid = false`), clamped at zero (see `TIMESHEET_RULES.md`). Invoices read the request's `BreakIsPaid` (`InvoiceService.CalculateHoursForItem`), so an unpaid break is deducted from both the invoice and the pay stub, and a paid break is billed and paid in full.
+1. `totalHours = TimeOut − TimeIn`, minus `DurationBreak` when the break is **not** paid (`BreakIsPaid = false`), clamped at zero (see `TIMESHEET_RULES.md`). Invoices and pay stubs read the request's `BreakIsPaid`, so an unpaid break is deducted from both the invoice and the pay stub, and a paid break is billed and paid in full.
 2. If `isHoliday`: **all** hours become `HolidayHours`; the day does not feed the overtime accumulator; return.
 3. Otherwise add `totalHours` to the running per-group accumulator.
 4. `OvertimeHours` = the portion of this day's hours past the `OvertimeStartsAfter` threshold (accumulated basis — `CalculateExcessHours`).
@@ -227,7 +227,7 @@ Both flows mirror the dual-guard design on the payroll side — see `PAYROLL_RUL
 
 Created by `InvoiceService.CreateSubcontractorReportsAsync`, invoked from `CreateInvoice` right after saving the invoice, for every agency. Pulls subcontractor timesheets (`GetTimeSheetForCreatingReportsSubcontractor`) and builds one `ReportSubcontractor` per **Worker + Week**:
 
-- Hours use the same `CalculateHoursForItem` breakdown, with the overtime accumulator reset **per request** inside the worker-week group.
+- Hours use the same `CalculateHours` method, with the overtime accumulator reset **per request** inside the worker-week group.
 - Amounts use **WorkerRate** (what the subcontractor is owed), with the same global multipliers: regular, overtime (`rates.OverTime`), worked holiday (`rates.Holiday`). Missing hours and night shift are hardcoded `0` in the wage detail.
 - Totals: `Gross = regular + overtime + holiday`; `PublicHolidayPay = 0` (subcontractors get no statutory holiday pay); `Earnings = TotalNet = Gross`, minus nothing except explicit `DeductionsOthers` rows appended per timesheet.
 

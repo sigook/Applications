@@ -39,7 +39,6 @@ public class InvoiceService(
     TimeProvider timeProvider,
     Rates rates,
     ISubcontractorRepository subcontractorRepository,
-    TimeLimits timeLimits,
     ITimesheetCalculatorService calculatorService,
     IInvoiceCountryStrategyResolver strategies,
     ICurrentUserService currentUserService,
@@ -282,7 +281,7 @@ public class InvoiceService(
         var timesheetsTax = 0m;
         if (!model.DirectHiring)
         {
-            invoiceTotals.AddRange(ProcessTimesheets(timesheets, holidays, out timesheetsTax));
+            invoiceTotals.AddRange(ProcessTimesheets(timesheets, out timesheetsTax));
             if (strategy.BillsUnworkedHolidays)
             {
                 invoiceHolidays = await GetInvoiceHolidaysAsync(timesheets, holidays, model.CompanyProfileId);
@@ -375,26 +374,6 @@ public class InvoiceService(
         return invoiceHolidays;
     }
 
-    private bool IsPublicHoliday(DateTime date, List<DateTime> holidays) => holidays.Any(h => h.Date == date.Date);
-
-    private TimeSheetHoursBreakdown CalculateHoursForItem(ITimeSheetHoursCalculable item, ref TimeSpan accumulatedRegularHours, bool isHoliday)
-    {
-        if (!item.TimeOutApproved.HasValue || !item.TimeInApproved.HasValue)
-        {
-            return new TimeSheetHoursBreakdown();
-        }
-
-        return calculatorService.CalculateHoursBreakdown(
-            item.TimeInApproved.Value,
-            item.TimeOutApproved.Value,
-            item.DurationBreak,
-            item.BreakIsPaid,
-            isHoliday: isHoliday,
-            ref accumulatedRegularHours,
-            item.OvertimeStartsAfter,
-            timeLimits.MaxHoursWeek);
-    }
-
     private async Task<List<DateTime>> GetHolidaysForPeriod(DateTime? from, DateTime? to, string countryCode)
     {
         if (!from.HasValue || !to.HasValue)
@@ -413,70 +392,61 @@ public class InvoiceService(
         return [.. holidays.Distinct()];
     }
 
-    private List<InvoiceTotal> ProcessTimesheets(List<TimeSheetApprovedBillingModel> timesheets, List<DateTime> holidays, out decimal tax)
+    private List<InvoiceTotal> ProcessTimesheets(List<TimeSheetApprovedBillingModel> timesheets, out decimal tax)
     {
         tax = 0m;
         var items = new List<InvoiceTotal>();
 
-        var workerWeekGroups = timesheets
-            .GroupBy(t => new { Week = t.Date.GetWeekEndingCurrentWeek(), t.WorkerId, t.RequestId });
-
-        foreach (var group in workerWeekGroups)
+        foreach (var (timesheet, hoursBreakdown, accumulatedHours) in calculatorService.CalculateHours(timesheets))
         {
-            TimeSpan accumulatedRegularHours = TimeSpan.Zero;
+            var itemsBeforeTimesheet = items.Count;
 
-            foreach (var timesheet in group.OrderBy(t => t.Date))
+            var timeSheetTotal = calculatorService.CreateTimeSheetTotalEntity(
+                timesheet.TimeSheetId,
+                hoursBreakdown,
+                accumulatedHours);
+
+            var jobTitle = timesheet.JobTitle;
+            var agencyRate = timesheet.AgencyRate;
+            var missingRateAgency = timesheet.MissingRateAgency <= decimal.Zero ? agencyRate : timesheet.MissingRateAgency;
+
+            var regularHours = hoursBreakdown.RegularHours.TotalHours + hoursBreakdown.OtherRegularHours.TotalHours;
+            if (regularHours > 0)
             {
-                var itemsBeforeTimesheet = items.Count;
-                bool isHoliday = IsPublicHoliday(timesheet.Date, holidays);
-                var hoursBreakdown = CalculateHoursForItem(timesheet, ref accumulatedRegularHours, isHoliday);
-
-                var timeSheetTotal = calculatorService.CreateTimeSheetTotalEntity(
-                    timesheet.TimeSheetId,
-                    hoursBreakdown,
-                    accumulatedRegularHours);
-
-                var jobTitle = timesheet.JobTitle;
-                var agencyRate = timesheet.AgencyRate;
-
-                var regularHours = hoursBreakdown.RegularHours.TotalHours + hoursBreakdown.OtherRegularHours.TotalHours;
-                if (regularHours > 0)
-                {
-                    var regularAmount = calculatorService.CalculateRegularAmount(agencyRate, regularHours);
-                    items.Add(CreateItem(timeSheetTotal, regularHours, agencyRate, $"Charge for {jobTitle} / Regular", agencyRate, regularAmount, item => item.ChargeRegular(regularAmount)));
-                }
-
-                var overtimeHours = hoursBreakdown.OvertimeHours.TotalHours;
-                if (overtimeHours > 0)
-                {
-                    var overtimeAmount = calculatorService.CalculateOvertimeAmount(agencyRate, rates.OverTime, overtimeHours);
-                    items.Add(CreateItem(timeSheetTotal, overtimeHours, agencyRate * rates.OverTime, $"Charge for {jobTitle} / Overtime", agencyRate, overtimeAmount, item => item.ChargeOvertime(overtimeAmount)));
-                }
-
-                var holidayHours = hoursBreakdown.HolidayHours.TotalHours;
-                if (holidayHours > 0)
-                {
-                    var holidayAmount = calculatorService.CalculateHolidayAmount(agencyRate, rates.Holiday, holidayHours);
-                    items.Add(CreateItem(timeSheetTotal, holidayHours, agencyRate * rates.Holiday, $"Charge for {jobTitle} / Holiday", agencyRate, holidayAmount, item => item.ChargeHoliday(holidayAmount)));
-                }
-
-                var missingHours = timesheet.MissingHours.TotalHours;
-                if (missingHours > 0)
-                {
-                    var missingAmount = calculatorService.CalculateMissingAmount(agencyRate, missingHours);
-                    items.Add(CreateItem(timeSheetTotal, missingHours, agencyRate, $"Charge for {jobTitle} / Missing Hours", agencyRate, missingAmount, item => item.ChargeMissing(missingAmount)));
-                }
-
-                var missingOvertimeHours = timesheet.MissingHoursOvertime.TotalHours;
-                if (missingOvertimeHours > 0)
-                {
-                    var missingOvertimeAmount = calculatorService.CalculateOvertimeAmount(agencyRate, rates.OverTime, missingOvertimeHours);
-                    items.Add(CreateItem(timeSheetTotal, missingOvertimeHours, agencyRate * rates.OverTime, $"Charge for {jobTitle} / Missing Overtime Hours", agencyRate, missingOvertimeAmount, item => item.ChargeMissingOvertime(missingOvertimeAmount)));
-                }
-
-                var timesheetGross = items.Skip(itemsBeforeTimesheet).Sum(i => i.Total);
-                tax += timesheetGross * timesheet.Tax;
+                var regularAmount = calculatorService.CalculateRegularAmount(agencyRate, regularHours);
+                items.Add(CreateItem(timeSheetTotal, regularHours, agencyRate, $"Charge for {jobTitle} / Regular", agencyRate, regularAmount, item => item.ChargeRegular(regularAmount)));
             }
+
+            var overtimeHours = hoursBreakdown.OvertimeHours.TotalHours;
+            if (overtimeHours > 0)
+            {
+                var overtimeAmount = calculatorService.CalculateOvertimeAmount(agencyRate, rates.OverTime, overtimeHours);
+                items.Add(CreateItem(timeSheetTotal, overtimeHours, agencyRate * rates.OverTime, $"Charge for {jobTitle} / Overtime", agencyRate, overtimeAmount, item => item.ChargeOvertime(overtimeAmount)));
+            }
+
+            var holidayHours = hoursBreakdown.HolidayHours.TotalHours;
+            if (holidayHours > 0)
+            {
+                var holidayAmount = calculatorService.CalculateHolidayAmount(agencyRate, rates.Holiday, holidayHours);
+                items.Add(CreateItem(timeSheetTotal, holidayHours, agencyRate * rates.Holiday, $"Charge for {jobTitle} / Holiday", agencyRate, holidayAmount, item => item.ChargeHoliday(holidayAmount)));
+            }
+
+            var missingHours = timesheet.MissingHours.TotalHours;
+            if (missingHours > 0)
+            {
+                var missingAmount = calculatorService.CalculateMissingAmount(missingRateAgency, missingHours);
+                items.Add(CreateItem(timeSheetTotal, missingHours, missingRateAgency, $"Charge for {jobTitle} / Missing Hours", agencyRate, missingAmount, item => item.ChargeMissing(missingAmount)));
+            }
+
+            var missingOvertimeHours = timesheet.MissingHoursOvertime.TotalHours;
+            if (missingOvertimeHours > 0)
+            {
+                var missingOvertimeAmount = calculatorService.CalculateOvertimeAmount(missingRateAgency, rates.OverTime, missingOvertimeHours);
+                items.Add(CreateItem(timeSheetTotal, missingOvertimeHours, missingRateAgency * rates.OverTime, $"Charge for {jobTitle} / Missing Overtime Hours", agencyRate, missingOvertimeAmount, item => item.ChargeMissingOvertime(missingOvertimeAmount)));
+            }
+
+            var timesheetGross = items.Skip(itemsBeforeTimesheet).Sum(i => i.Total);
+            tax += timesheetGross * timesheet.Tax;
         }
 
         return items;
@@ -535,45 +505,33 @@ public class InvoiceService(
             var first = group.First();
             var workerProfileId = first.WorkerProfileId;
 
-            var from = group.Min(t => t.Date);
-            var to = group.Max(t => t.Date);
-            var holidays = await GetHolidaysForPeriod(from, to, first.CountryCode);
-
             var wageDetails = new List<ReportSubcontractorWageDetail>();
 
-            foreach (var requestGroup in group.GroupBy(t => t.RequestId))
+            foreach (var (timesheet, hoursBreakdown, accumulatedHours) in calculatorService.CalculateHours(group))
             {
-                TimeSpan accumulatedRegularHours = TimeSpan.Zero;
+                var workerRate = timesheet.WorkerRate;
+                var regularHours = hoursBreakdown.RegularHours.TotalHours + hoursBreakdown.OtherRegularHours.TotalHours;
+                var overtimeHours = hoursBreakdown.OvertimeHours.TotalHours;
+                var holidayHours = hoursBreakdown.HolidayHours.TotalHours;
 
-                foreach (var timesheet in requestGroup.OrderBy(t => t.Date))
-                {
-                    bool isHoliday = IsPublicHoliday(timesheet.Date, holidays);
-                    var hoursBreakdown = CalculateHoursForItem(timesheet, ref accumulatedRegularHours, isHoliday);
+                var regularAmount = calculatorService.CalculateRegularAmount(workerRate, regularHours);
+                var overtimeAmount = calculatorService.CalculateOvertimeAmount(workerRate, rates.OverTime, overtimeHours);
+                var holidayAmount = calculatorService.CalculateHolidayAmount(workerRate, rates.Holiday, holidayHours);
 
-                    var workerRate = timesheet.WorkerRate;
-                    var regularHours = hoursBreakdown.RegularHours.TotalHours + hoursBreakdown.OtherRegularHours.TotalHours;
-                    var overtimeHours = hoursBreakdown.OvertimeHours.TotalHours;
-                    var holidayHours = hoursBreakdown.HolidayHours.TotalHours;
+                var timeSheetTotal = calculatorService.CreateTimeSheetTotalPayrollEntity(
+                    timesheet.TimeSheetId,
+                    hoursBreakdown,
+                    accumulatedHours);
 
-                    var regularAmount = calculatorService.CalculateRegularAmount(workerRate, regularHours);
-                    var overtimeAmount = calculatorService.CalculateOvertimeAmount(workerRate, rates.OverTime, overtimeHours);
-                    var holidayAmount = calculatorService.CalculateHolidayAmount(workerRate, rates.Holiday, holidayHours);
-
-                    var timeSheetTotal = calculatorService.CreateTimeSheetTotalPayrollEntity(
-                        timesheet.TimeSheetId,
-                        hoursBreakdown,
-                        accumulatedRegularHours);
-
-                    wageDetails.Add(new ReportSubcontractorWageDetail(
-                        workerRate: workerRate,
-                        regular: regularAmount,
-                        otherRegular: 0,
-                        missing: 0,
-                        missingOvertime: 0,
-                        nightShift: 0,
-                        holiday: holidayAmount,
-                        overtime: overtimeAmount).AttachTimeSheetTotal(timeSheetTotal));
-                }
+                wageDetails.Add(new ReportSubcontractorWageDetail(
+                    workerRate: workerRate,
+                    regular: regularAmount,
+                    otherRegular: 0,
+                    missing: 0,
+                    missingOvertime: 0,
+                    nightShift: 0,
+                    holiday: holidayAmount,
+                    overtime: overtimeAmount).AttachTimeSheetTotal(timeSheetTotal));
             }
 
             var totalRegular = wageDetails.Sum(w => w.Regular);

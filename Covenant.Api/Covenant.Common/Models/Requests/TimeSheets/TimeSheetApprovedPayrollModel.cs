@@ -9,7 +9,6 @@ public class TimeSheetApprovedPayrollModel(
     Guid workerId,
     Guid workerProfileId,
     Guid timeSheetId,
-    int week,
     DateTime date,
     DateTime? timeInApproved,
     DateTime? timeOutApproved,
@@ -32,7 +31,6 @@ public class TimeSheetApprovedPayrollModel(
     public Guid WorkerId { get; } = workerId;
     public Guid WorkerProfileId { get; } = workerProfileId;
     public Guid TimeSheetId { get; } = timeSheetId;
-    public double Week { get; } = week;
     public DateTime Date { get; } = date;
     public DateTime? TimeInApproved { get; } = timeInApproved;
     public DateTime? TimeOutApproved { get; } = timeOutApproved;
@@ -48,7 +46,4 @@ public class TimeSheetApprovedPayrollModel(
     public string ReimbursementsDescription { get; set; } = reimbursementsDescription;
     public string TypeOfWork { get; set; }
     public string CountryCode { get; set; }
-
-    public static IEnumerable<IGrouping<double, TimeSheetApprovedPayrollModel>> GroupTimeSheetByWeek(IEnumerable<TimeSheetApprovedPayrollModel> timeSheet) =>
-        timeSheet.GroupBy(m => m.Week).OrderBy(m => m.Key).ToList();
 }

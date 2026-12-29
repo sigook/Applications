@@ -11,7 +11,6 @@ public class TimeSheetApprovedBillingModel : ITimeSheetHoursCalculable
     public TimeSpan DurationBreak { get; set; }
     public Guid WorkerId { get; set; }
     public Guid TimeSheetId { get; set; }
-    public double Week { get; set; }
     public DateTime Date { get; set; }
     public DateTime? TimeInApproved { get; set; }
     public DateTime? TimeOutApproved { get; set; }

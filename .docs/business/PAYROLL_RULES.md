@@ -38,7 +38,7 @@ How pay stubs are generated and how earnings and deductions are actually compute
    Overtime accumulates **per request per week**, never across requests: the `ref accumulatedHours` variable resets for each request group.
 
    For each day:
-   1. `TimesheetCalculatorService.CalculateHoursBreakdown` splits hours into Regular / OtherRegular / Overtime / Holiday (see `TIMESHEET_RULES.md`), tracking the weekly threshold via `ref accumulatedHours`.
+   1. `TimesheetCalculatorService.CalculateHours`, the same method invoices use, splits hours into Regular / OtherRegular / Overtime / Holiday (see `TIMESHEET_RULES.md`), accumulating per week and request.
    2. Wage amounts per hour type (`missingRate` falls back to `workerRate` when not set or ≤ 0; all amounts rounded via `DefaultMoneyRound()`):
       - `regularAmount = workerRate * regularHours`
       - `otherRegularAmount = workerRate * otherRegularHours`
@@ -82,7 +82,7 @@ How pay stubs are generated and how earnings and deductions are actually compute
 
 When `OvertimeStartsAfter == MaxHoursWeek` (the common case, default 44), OtherRegular is zero and everything past 44 h is overtime.
 
-For pay stubs the threshold is read **once from the first timesheet of the whole batch** (`PayStubService.cs:237`, used at `:279`); the per-timesheet value itself is resolved as `JobPositionRate.OvertimeStartsAfter ?? ProvinceSetting.OvertimeStartsAfter ?? CompanyProfile.OvertimeStartsAfter` (`TimeSheetRepository.cs:275-279`).
+The threshold is read from each timesheet, as in invoices. It is resolved as `JobPositionRate.OvertimeStartsAfter ?? ProvinceSetting.OvertimeStartsAfter ?? CompanyProfile.OvertimeStartsAfter` (`TimeSheetRepository.cs:275-279`).
 
 ---
 
@@ -204,7 +204,7 @@ Approved Timesheets
 │  Loop: Week → Request → Day        │
 │                                     │
 │  For each day:                      │
-│  ├─ CalculateHoursBreakdown()       │
+│  ├─ CalculateHours()                │
 │  ├─ Calculate amounts per type      │
 │  ├─ CreateTimeSheetTotalPayroll()   │
 │  ├─ Accumulate hours by rate ───────┼──► Dictionaries (rate → hours)

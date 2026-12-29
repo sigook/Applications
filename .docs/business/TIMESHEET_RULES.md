@@ -23,7 +23,7 @@ How worked hours are captured (clock in/out, manual entry), approved, and broken
 | `ClockIn` / `ClockOut` | DateTime? | Raw punch timestamps |
 | `ClockInRounded` / `ClockOutRounded` | DateTime? | **Optional caller-supplied inputs; the backend never computes rounding** (used instead of raw clocks in `AddClockOut` when both present) |
 | `MissingHours` / `MissingHoursOvertime` | TimeSpan | Extra paid hours (e.g. minimum-call rules), entered by agency |
-| `MissingRateWorker` / `MissingRateAgency` | decimal | Rate for missing hours; `MissingRateWorker` ≤ 0 falls back to `WorkerRate`; `MissingRateAgency` is never consumed (invoices bill missing hours at `AgencyRate`) |
+| `MissingRateWorker` / `MissingRateAgency` | decimal | Rate for missing hours; `MissingRateWorker` ≤ 0 falls back to `WorkerRate`; `MissingRateAgency` ≤ 0 falls back to `AgencyRate` |
 | `DeductionsOthers` + `DeductionsOthersDescription` | decimal (non-nullable) | Validated 0–1000 in `AddDeductionsOthers` |
 | `BonusOrOthers` + `BonusOrOthersDescription` | decimal (non-nullable) | Ignored when ≤ 0 |
 | `Reimbursements` + `ReimbursementsDescription` | decimal | Non-taxable; excluded from gross on the pay stub |
@@ -96,7 +96,7 @@ Deletion/locking: `TimesheetService.RemoveTimeSheet` refuses to delete a timeshe
 
 ## Hours Breakdown
 
-Single implementation for payroll, invoicing and holiday-pay base: `TimesheetCalculatorService.CalculateHoursBreakdown` (TimesheetCalculatorService.cs:82-138).
+Single implementation for pay stubs, invoices, subcontractor reports and the holiday-pay base: `TimesheetCalculatorService.CalculateHours`. It groups the approved timesheets, orders them by date and splits each day with `CalculateHoursBreakdown`. Callers only multiply the resulting hours by their own rate; they must not group timesheets or split hours themselves. `InvoicePayStubHoursConsistencyTest` fails if an invoice and a pay stub split the same timesheets differently.
 
 ### 1. Total hours and breaks
 
@@ -117,7 +117,7 @@ The settings mean something else: `CompanyProfile.PaidHolidays` (the "Paid holid
 
 ### 3. Weekly accumulation — per Worker + Week + Request
 
-Callers group timesheets by week (Sunday–Saturday) then by `RequestId` and pass a `ref accumulatedHours` per group. Overtime therefore accumulates **per request**: 40 h on Request A plus 40 h on Request B in the same week produces no overtime.
+`CalculateHours` groups timesheets by week (Sunday–Saturday), worker and `RequestId`, and accumulates hours inside each group. Overtime therefore accumulates **per request**: 40 h on Request A plus 40 h on Request B in the same week produces no overtime.
 
 ### 4. Two thresholds → three buckets
 
@@ -127,7 +127,7 @@ Callers group timesheets by week (Sunday–Saturday) then by `RequestId` and pas
 | `OtherRegularHours` | Accumulated hours beyond `TimeLimits.MaxHoursWeek` (config, 44 h) that are not overtime — straight rate, separate pay/bill line |
 | `RegularHours` | Everything else |
 
-Invoices and `CalculateHolidayPayBase` use the per-timesheet `OvertimeStartsAfter` value as-is; pay stubs read it once from `timesheets.First()` (`PayStubService.cs:237`) and reuse it for the whole batch.
+Every document uses the `OvertimeStartsAfter` of each timesheet.
 
 Excess is computed by `CalculateExcessHours` (TimesheetCalculatorService.cs:144-155): a day that crosses a threshold is split; a day starting past it is entirely excess.
 
@@ -171,4 +171,4 @@ Daily overtime thresholds (BC/AB/MB) are not supported.
 | `BonusOrOthers` | Added to gross, grouped by description |
 | `Reimbursements` | Excluded from gross/deductions, added to net pay |
 | `DeductionsOthers` | Added to total deductions (0–1000 per timesheet) |
-| `MissingHours` / `MissingHoursOvertime` | Paid at `MissingRateWorker` (×1.5 for the overtime variant); invoices bill them at `agencyRate` (`InvoiceService.cs:343, :363`) — `MissingRateAgency` is projected but never consumed |
+| `MissingHours` / `MissingHoursOvertime` | Paid at `MissingRateWorker` (×1.5 for the overtime variant); invoices bill them at `MissingRateAgency`, or `AgencyRate` when it is empty |

@@ -88,7 +88,6 @@ public class PayStubServiceTest
             _skipPayrollNumberRepository.Object,
             _mediator.Object,
             Rates,
-            TimeLimits.DefaultTimeLimits,
             _payrollDocumentAdapter.Object,
             Clock);
     }
@@ -122,7 +121,6 @@ public class PayStubServiceTest
             workerId: workerId,
             workerProfileId: workerId,
             timeSheetId: Guid.NewGuid(),
-            week: 1,
             date: day,
             timeInApproved: approved ? day.Date.AddHours(8) : null,
             timeOutApproved: approved ? day.Date.AddHours(8 + hours) : null,

@@ -18,6 +18,8 @@ public interface ITimesheetCalculatorService
         TimeSpan overtimeStartsFrom,
         TimeSpan maxHoursWeek);
 
+    List<TimeSheetHours<T>> CalculateHours<T>(IEnumerable<T> timeSheets) where T : ITimeSheetHoursCalculable;
+
     decimal CalculateRegularAmount(decimal rate, double hours);
     decimal CalculateOvertimeAmount(decimal rate, decimal multiplier, double hours);
     decimal CalculateHolidayAmount(decimal rate, decimal multiplier, double hours);
