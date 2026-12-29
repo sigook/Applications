@@ -68,3 +68,36 @@ jobs:
         displayName: 'Compare against last successful build'
         env:
           SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+      - ${{ if startsWith(variables['Build.SourceBranch'], 'refs/heads/release/') }}:
+        - task: Docker@2
+          displayName: 'Login to ACR'
+          inputs:
+            command: 'login'
+            containerRegistry: 'acrServiceConnectionSigook'
+
+      - bash: |
+          set -u
+
+          api=false
+          web=false
+          apiTree=$(git rev-parse HEAD:Covenant.Api) || exit 1
+          webTree=$(git rev-parse HEAD:Sigook.Web) || exit 1
+
+          if [[ "$BUILD_SOURCEBRANCH" == refs/heads/release/* ]]; then
+            docker manifest inspect "sigook.azurecr.io/api:tree-$apiTree" > /dev/null && api=true
+          fi
+
+          url="${SYSTEM_COLLECTIONURI}${SYSTEM_TEAMPROJECT}/_apis/build/builds?tagFilters=web-validated-$webTree&\$top=1&api-version=7.1"
+          curl -sf -H "Authorization: Bearer $SYSTEM_ACCESSTOKEN" "$url" | grep -Eq '"count": ?1[,}]' && web=true
+
+          echo "API content $apiTree already validated: $api"
+          echo "Web content $webTree already validated: $web"
+          echo "##vso[task.setvariable variable=api;isOutput=true]$api"
+          echo "##vso[task.setvariable variable=web;isOutput=true]$web"
+          echo "##vso[task.setvariable variable=apiTree;isOutput=true]$apiTree"
+          echo "##vso[task.setvariable variable=webTree;isOutput=true]$webTree"
+        name: validated
+        displayName: 'Look up validated content'
+        env:
+          SYSTEM_ACCESSTOKEN: $(System.AccessToken)

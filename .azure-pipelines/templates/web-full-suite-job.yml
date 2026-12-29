@@ -1,0 +1,36 @@
+jobs:
+  - job: FullSuite
+    displayName: 'Run Full Web Unit Test Suite'
+    condition: and(eq(stageDependencies.Build.DetectChanges.outputs['detect.web'], 'true'), ne(stageDependencies.Build.DetectChanges.outputs['validated.web'], 'true'), ne(stageDependencies.Build.Validate.outputs['webTests.fullSuite'], 'true'))
+    variables:
+      workingDirectory: '$(System.DefaultWorkingDirectory)/Sigook.Web'
+      webTree: $[ stageDependencies.Build.DetectChanges.outputs['validated.webTree'] ]
+    steps:
+      - checkout: self
+        displayName: 'Checkout Repository'
+        fetchDepth: 1
+
+      - template: web-install.yml
+        parameters:
+          workingDirectory: $(workingDirectory)
+
+      - script: node scripts/test-affected.mjs --full
+        displayName: 'Unit Tests (full suite)'
+        workingDirectory: $(workingDirectory)
+
+      - task: PublishTestResults@2
+        displayName: 'Publish Unit Test Results'
+        condition: succeededOrFailed()
+        inputs:
+          testResultsFormat: 'JUnit'
+          testResultsFiles: '$(workingDirectory)/test-results/junit.xml'
+          testRunTitle: 'Sigook.Web Full Suite'
+          failTaskOnMissingResultsFile: false
+
+      - script: echo "##vso[build.addbuildtag]web-validated-$(webTree)"
+        displayName: 'Record Validated Web Content'
+
+      - template: cleanup.yml
+        parameters:
+          cleanNodeModules: true
+          workingDirectory: '$(workingDirectory)'

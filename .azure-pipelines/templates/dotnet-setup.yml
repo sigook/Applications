@@ -15,10 +15,16 @@ parameters:
     default: false
     displayName: 'Include preview versions'
 
+  - name: condition
+    type: string
+    default: 'succeeded()'
+    displayName: 'Condition applied to every step'
+
 steps:
   # Install or use .NET SDK
   - task: UseDotNet@2
     displayName: 'Install .NET SDK ${{ parameters.sdkVersion }}'
+    condition: ${{ parameters.condition }}
     inputs:
       packageType: 'sdk'
       version: ${{ parameters.sdkVersion }}
@@ -36,3 +42,4 @@ steps:
       echo "Installed Runtimes:"
       dotnet --list-runtimes
     displayName: 'Verify .NET SDK Installation'
+    condition: ${{ parameters.condition }}

@@ -1,0 +1,32 @@
+parameters:
+  - name: workingDirectory
+    type: string
+
+steps:
+  - template: node-setup.yml
+    parameters:
+      nodeVersion: '22'
+
+  - script: |
+      corepack enable || npm i -g "$(node -p "require('./package.json').packageManager")"
+      corepack prepare --activate 2>/dev/null || true
+      pnpm --version
+    displayName: 'Setup pnpm'
+    workingDirectory: ${{ parameters.workingDirectory }}
+
+  - script: |
+      echo "##vso[task.setvariable variable=pnpmStorePath]$(pnpm store path --silent)"
+    displayName: 'Resolve pnpm store path'
+    workingDirectory: ${{ parameters.workingDirectory }}
+
+  - task: Cache@2
+    displayName: 'Cache pnpm store'
+    inputs:
+      key: 'pnpm | "$(Agent.OS)" | ${{ parameters.workingDirectory }}/pnpm-lock.yaml'
+      restoreKeys: |
+        pnpm | "$(Agent.OS)"
+      path: $(pnpmStorePath)
+
+  - script: pnpm install --frozen-lockfile
+    displayName: 'Install Dependencies'
+    workingDirectory: ${{ parameters.workingDirectory }}

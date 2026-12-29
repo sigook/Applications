@@ -51,6 +51,11 @@ stages:
             dockerTag: $(dockerTag)
             publishImage: ${{ or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')) }}
 
+        - ${{ if startsWith(variables['Build.SourceBranch'], 'refs/heads/release/') }}:
+          - template: api-promote-job.yml
+            parameters:
+              dockerTag: $(dockerTag)
+
       - ${{ if parameters.deployWeb }}:
         - template: web-build-job.yml
           parameters:
@@ -114,6 +119,18 @@ stages:
                     parameters:
                       appName: $(webAppName)
                       condition: "and(always(), eq(variables.webChanged, 'true'))"
+
+  - ${{ if and(parameters.deployWeb, eq(variables['Build.SourceBranch'], 'refs/heads/main')) }}:
+    - stage: WebFullSuite
+      displayName: 'Web Full Suite'
+      dependsOn:
+        - Build
+        - Deploy
+      pool:
+        name: 'covenant-build-pool'
+      condition: succeeded()
+      jobs:
+        - template: web-full-suite-job.yml
 
   - stage: Notify
     displayName: 'Notify Production Deploy'

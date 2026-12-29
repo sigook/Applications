@@ -82,6 +82,8 @@ const runFull = (reason) => {
   const status = vitest(['run', '--coverage', ...vitestReporters])
   if (status !== 0) return status
   writeBaseline(readCoverage(vitestOutput))
+  if (process.env.TF_BUILD)
+    console.log('##vso[task.setvariable variable=fullSuite;isOutput=true]true')
   return 0
 }
 

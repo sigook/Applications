@@ -15,50 +15,35 @@ jobs:
     condition: and(succeeded(), eq(dependencies.DetectChanges.outputs['detect.web'], 'true'))
     variables:
       workingDirectory: '$(System.DefaultWorkingDirectory)/Sigook.Web'
+      webTree: $[ dependencies.DetectChanges.outputs['validated.webTree'] ]
+      ${{ if startsWith(variables['Build.SourceBranch'], 'refs/heads/release/') }}:
+        webValidated: $[ dependencies.DetectChanges.outputs['validated.web'] ]
+      ${{ else }}:
+        webValidated: 'false'
     steps:
       - checkout: self
         displayName: 'Checkout Repository'
         fetchDepth: 1
 
-      - template: node-setup.yml
+      - template: web-install.yml
         parameters:
-          nodeVersion: '22'
-
-      - script: |
-          corepack enable || npm i -g "$(node -p "require('./package.json').packageManager")"
-          corepack prepare --activate 2>/dev/null || true
-          pnpm --version
-        displayName: 'Setup pnpm'
-        workingDirectory: $(workingDirectory)
-
-      - script: |
-          echo "##vso[task.setvariable variable=pnpmStorePath]$(pnpm store path --silent)"
-        displayName: 'Resolve pnpm store path'
-        workingDirectory: $(workingDirectory)
-
-      - task: Cache@2
-        displayName: 'Cache pnpm store'
-        inputs:
-          key: 'pnpm | "$(Agent.OS)" | $(workingDirectory)/pnpm-lock.yaml'
-          restoreKeys: |
-            pnpm | "$(Agent.OS)"
-          path: $(pnpmStorePath)
-
-      - script: pnpm install --frozen-lockfile
-        displayName: 'Install Dependencies'
-        workingDirectory: $(workingDirectory)
+          workingDirectory: $(workingDirectory)
 
       - script: pnpm run lint
         displayName: 'Lint Code'
+        condition: and(succeeded(), ne(variables['webValidated'], 'true'))
         workingDirectory: $(workingDirectory)
 
       - script: pnpm run type-check
         displayName: 'TypeScript Type Check'
+        condition: and(succeeded(), ne(variables['webValidated'], 'true'))
         workingDirectory: $(workingDirectory)
 
       - ${{ if startsWith(variables['Build.SourceBranch'], 'refs/heads/release/') }}:
         - script: node scripts/test-affected.mjs --full
+          name: webTests
           displayName: 'Unit Tests (full suite)'
+          condition: and(succeeded(), ne(variables['webValidated'], 'true'))
           workingDirectory: $(workingDirectory)
 
       - ${{ else }}:
@@ -103,6 +88,7 @@ jobs:
               echo "##vso[task.setvariable variable=webTestResultsExist]true"
             fi
             exit $status
+          name: webTests
           displayName: 'Unit Tests (affected)'
           workingDirectory: $(workingDirectory)
 
@@ -118,14 +104,19 @@ jobs:
       - template: dotnet-setup.yml
         parameters:
           sdkVersion: '10.0.401'
+          condition: and(succeeded(), ne(variables['webValidated'], 'true'))
 
       - task: PublishCodeCoverageResults@2
         displayName: 'Publish Code Coverage'
-        condition: succeededOrFailed()
+        condition: and(succeededOrFailed(), ne(variables['webValidated'], 'true'))
         inputs:
           summaryFileLocation: '$(workingDirectory)/coverage/cobertura-coverage.xml'
 
       - ${{ if parameters.publishImage }}:
+        - script: echo "##vso[build.addbuildtag]web-validated-$(webTree)"
+          displayName: 'Record Validated Web Content'
+          condition: and(succeeded(), eq(variables['webTests.fullSuite'], 'true'))
+
         - task: qetza.replacetokens.replacetokens-task.replacetokens@6
           displayName: 'Set Version in index.html and version.json'
           inputs:

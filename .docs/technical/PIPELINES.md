@@ -47,8 +47,8 @@ All checkouts are shallow (`fetchDepth: 1`).
 
 | Pipeline | File | Trigger Path | Stages | Deploy Target |
 |----------|------|-------------|--------|---------------|
-| Staging (`Sigook-Staging`) | `sigook-staging-pipeline.yml` | `Covenant.Api/**`, `Sigook.Web/**` on `main` and PRs to `main` | Build (DetectChanges → API and/or Web) → Deploy | `sigook-api-staging` + `sigook-web-staging` |
-| Production (`Sigook-Production`) | `sigook-production-pipeline.yml` | Any push to `release/*` (no path filter), branch creation included | Build (DetectChanges → API and/or Web) → Deploy → Notify | `sigook-api` + `sigook` |
+| Staging (`Sigook-Staging`) | `sigook-staging-pipeline.yml` | `Covenant.Api/**`, `Sigook.Web/**` on `main` and PRs to `main` | Build (DetectChanges → API and/or Web) → Deploy → WebFullSuite (`main` only) | `sigook-api-staging` + `sigook-web-staging` |
+| Production (`Sigook-Production`) | `sigook-production-pipeline.yml` | Any push to `release/*` (no path filter), branch creation included | Build (DetectChanges → API and/or Web, promoted when already validated) → Deploy → Notify | `sigook-api` + `sigook` |
 | Covenant.Web | `covenant-web-pipeline.yml` | `Covenant.Web/**` | CI_CD (Build and Test job → Deploy job) → Notify | Static Web Apps: `covenantgroup-staging-swa` / `covenantgroup-swa` |
 | Sigook.App | `sigook-app-pipeline.yml` | `Sigook.App/**` | Analyze+Validate → Version → Build AAB ‖ Build IPA+App Store Connect → Google Play → Notify | Google Play (closed testing/production) + TestFlight/App Store |
 | Sigook.App iOS Bootstrap | `sigook-app-ios-bootstrap-pipeline.yml` | Manual only (no trigger) | Migrate iOS project | Artifact `ios-bootstrap` (no deploy) |
@@ -94,6 +94,20 @@ The first job of the Build stage, `DetectChanges` (`templates/detect-changes.yml
 - The previous run is looked up with `System.AccessToken` (`_apis/build/builds`) and its commit is fetched shallow (`git fetch --depth=1 origin <sha>`)
 - A cleared `deployApi`/`deployWeb` parameter forces its output to `false`. Caveat: a succeeded manual run with one app cleared moves the base past that app's changes; queue it again manually if needed
 
+#### Promotion of validated content
+
+Production does not repeat the validation of content that already passed it. The step `validated` of `DetectChanges` identifies each app by the git tree hash of its folder (`git rev-parse HEAD:Covenant.Api`, `HEAD:Sigook.Web`) and looks for the proof that the same content was validated:
+
+| App | Proof | Written by | What `release/*` does when it exists |
+|-----|-------|------------|--------------------------------------|
+| API | Image `sigook.azurecr.io/api:tree-<hash>` | The API job, on `main` and `release/*`, after the tests and the coverage gate | `Promote_Api_Image` (`templates/api-promote-job.yml`) tags that image with `latest_production` and `$(Build.BuildId)`; the API build job is skipped |
+| Web | Build tag `web-validated-<hash>` on an Azure DevOps run | The full unit test suite, after lint and type-check pass (`main` and `release/*`) | The Web job skips lint, type-check, unit tests and coverage; it still builds the bundle and the image, because the Vite mode is per environment |
+
+- Without the proof (a hotfix whose folder differs from what `main` validated, an unfinished or failed full suite, a deleted tag or image, a failed lookup) the release validates and builds that app in full
+- The API image is the same for both environments: `ASPNETCORE_ENVIRONMENT` and the App Service settings select the environment at startup
+- The hash covers the whole folder, so a change to `*.md` or `Sigook.Functions` also changes it
+- Manual runs promote too. To force a full API build, delete the `tree-<hash>` tag from the registry; for Web, remove the build tag from the run
+
 **Stage 1 - Build and Test:** the API job (`templates/api-build-job.yml`) and the Web job (`templates/web-build-job.yml`) validate each app and push the images on `main` and `release/*`. Each job depends on `DetectChanges` and runs only when its app changed; otherwise it is *Skipped* and the stage still succeeds. A failure in either job stops the release before Azure is touched.
 
 **Stage 2 - Deploy** (`main` and `release/*` only; one `deployment` job on environment `staging`/`production`, skipped when no app changed). The job maps `detect.api`/`detect.web` to `apiChanged`/`webChanged` and each step's `condition` skips the steps of an unchanged app, so when both changed the order below is kept and the API always goes live before the Web:
@@ -104,6 +118,8 @@ The first job of the Build stage, `DetectChanges` (`templates/detect-changes.yml
 5. Stop both slots (`always()`)
 
 Web is prepared first so a failure there happens before the migrations, and the API boots as late as possible because its slot consumes Service Bus messages while it runs. API swaps first because the previous Web bundle keeps working against an API whose changes are backward compatible. If the Web swap fails, the API is already live: re-run the Deploy stage. Between the two swaps new page loads run the previous Web against the new API.
+
+**Web Full Suite** (`main` only, after Deploy, `templates/web-full-suite-job.yml`): runs the full Sigook.Web unit test suite and records `web-validated-<hash>`. Skipped when Web did not change, when that content is already recorded, or when the Web job already ran the full suite. Staging is already updated when it starts, but the run stays in progress until it ends: it holds the only agent, and `batch: true` queues later pushes to `main` behind it. A failure marks the run as failed, so the next run compares against an older base and validates Web again.
 
 **Stage 3 - Notify** (production only, `Sigook-Notifications`, depends on Build and Deploy): one job per appType (`platform`, `api`, `agency-portal`, from the template parameter `notifications`); the job whose `detect.api`/`detect.web` pair matches runs, so a single email goes out per release and none when nothing changed.
 
@@ -118,7 +134,7 @@ Built and deployed by [Release](#release-covenantapi--sigookweb).
 - Integration tests: `Covenant.Integration.Tests`
 - Code coverage gate: both test steps run with `--settings Covenant.Api/coverage.runsettings` (Microsoft code coverage, Cobertura). ReportGenerator (local tool in `Covenant.Api/dotnet-tools.json`) merges the reports, `PublishCodeCoverageResults@2` shows them in the run's Code Coverage tab, and `dotnet run coverage-gate.cs` fails the build when **line coverage is below 80%** (`minLineCoverage`), so nothing is published or deployed. Measured over `Covenant.Api`, `Covenant.Common`, `Covenant.Core.BL`, `Covenant.Documents`, `Covenant.Infrastructure` and `Sigook.Functions`; EF migrations, Razor views, `obj/` and source-generated code (`[GeneratedCode]`, `*.g.cs`) and `[ExcludeFromCodeCoverage]` members are excluded
 - Release on `main`/`release/*` only (the steps are left out of PR runs at compile time): `dotnet publish --no-build` of `Covenant.Api.csproj` into `$(Build.ArtifactStagingDirectory)/api`, then Docker build + push with that folder as build context
-- Docker tags: `latest_staging` (`main`) or `latest_production` (`release/*`), plus the immutable `$(Build.BuildId)`
+- Docker tags: `latest_staging` (`main`) or `latest_production` (`release/*`), the immutable `$(Build.BuildId)` and `tree-<hash>` (see [Promotion of validated content](#promotion-of-validated-content))
 - Dockerfile: `Covenant.Api/Dockerfile` — runtime-only (`aspnet:10.0` + the published output); the solution is compiled once, on the agent
 - Cleanup of `bin/`/`obj/` runs on every run, PRs included
 
@@ -139,8 +155,8 @@ Built and deployed by [Release](#release-covenantapi--sigookweb).
 - Unit tests with Vitest through `scripts/test-affected.mjs`; a failing test, or coverage below the floor in `test-thresholds.json` (read by `vitest.config.ts` and by the script, raised toward the 80% target as tests are added), fails the PR:
   - **Coverage baseline:** every `main` run whose Web job succeeds publishes the artifact `web-coverage` (`coverage/coverage-baseline.json`: the full Istanbul coverage of that commit, keyed by paths relative to `Sigook.Web/`). Step *Find Coverage Baseline* takes the newest completed `main` run of the same definition that has it (`_apis/build/builds/{id}/artifacts?artifactName=web-coverage` answers 404 otherwise), fetches its commit shallow and downloads it
   - **Affected run** (`main` and PRs, when a baseline exists): `vitest related` runs only the specs that import a file of `Sigook.Web/src/` changed since the baseline's commit (a changed `<name>.spec.ts` also counts its `<name>.ts`/`<name>.vue`), with `COVERAGE_PARTIAL=1` so Vitest skips its thresholds. The script then takes the new coverage of the changed files, the baseline's for the rest, drops deleted files, writes Cobertura + the new baseline and checks the totals against `test-thresholds.json`. Since `vitest related` runs every spec importing a changed file, the merged totals equal a full run (verified locally: identical counts)
-  - **Full run** (`vitest run --coverage`, same as `test:ci`): on `release/*` always, as the full check before production; elsewhere when there is no baseline or the diff touches `package.json`, `pnpm-lock.yaml`/`pnpm-workspace.yaml`, `vite.config.ts`/`vitest.config.ts`, `tsconfig*.json`, `test-thresholds.json`, `scripts/` or `src/testing/`
-  - Not detected by an affected run: a spec that `vi.mock`s a module it never imports, and coverage drift in unchanged files whose specs exercise a changed dependency; the full run on `release/*` catches both
+  - **Full run** (`vitest run --coverage`, same as `test:ci`): in the Web Full Suite stage of `main`, and on `release/*` when that content has no `web-validated-<hash>` tag; elsewhere when there is no baseline or the diff touches `package.json`, `pnpm-lock.yaml`/`pnpm-workspace.yaml`, `vite.config.ts`/`vitest.config.ts`, `tsconfig*.json`, `test-thresholds.json`, `scripts/` or `src/testing/`
+  - Not detected by an affected run: a spec that `vi.mock`s a module it never imports, and coverage drift in unchanged files whose specs exercise a changed dependency; the full run catches both, and no Web content reaches production without one
   - JUnit results (`test-results/junit.xml`) go to the run's Tests tab and Cobertura coverage (`coverage/cobertura-coverage.xml`) to its Code Coverage tab, both published even when tests fail
 - Release on `main`/`release/*` only: token replacement in `index.html`, `public/**/*.html` and `public/**/*.json` (version injection using `#{...}#` tokens)
 - `pnpm exec vite build --mode staging|production` into `wwwroot/` — runs on PRs too (always `staging`) so bundling errors fail the PR
