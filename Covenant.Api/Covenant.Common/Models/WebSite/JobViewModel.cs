@@ -1,4 +1,4 @@
-using Covenant.Common.Enums;
+using System.Text.Json.Serialization;
 
 namespace Covenant.Common.Models.Website;
 
@@ -10,6 +10,10 @@ public class JobViewModel
     public string Title { get; set; }
     public string Salary { get; set; }
     public string Location { get; set; }
+    [JsonIgnore]
+    public string Province { get; set; }
+    [JsonIgnore]
+    public string ProvinceCode { get; set; }
     public string Type { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.Now;
     public string Description { get; set; }

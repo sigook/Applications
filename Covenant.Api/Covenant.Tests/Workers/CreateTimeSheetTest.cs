@@ -50,7 +50,6 @@ public class CreateTimeSheetTest
         var request = new Request(companyProfile, jobPositionRate);
         request.UpdateJobLocation(location, false);
         _workerRequest.Request = request;
-        var catalogRepository = new Mock<ICatalogRepository>();
         _timeSheetRepository = new Mock<ITimesheetRepository>();
         var workerRequestRepository = new Mock<IWorkerRequestRepository>();
         currentUserService = new Mock<ICurrentUserService>();
@@ -59,7 +58,6 @@ public class CreateTimeSheetTest
             workerRequestRepository.Object,
             _timeSheetRepository.Object,
             Mock.Of<IRequestRepository>(),
-            catalogRepository.Object,
             currentUserService.Object,
             Mock.Of<IMediator>(),
             new TelemetryClient(new TelemetryConfiguration()),

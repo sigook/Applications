@@ -2487,9 +2487,6 @@ namespace Covenant.Infrastructure.Migrations
                     b.Property<string>("DeductionsOthersDescription")
                         .HasColumnType("text");
 
-                    b.Property<bool>("IsHoliday")
-                        .HasColumnType("boolean");
-
                     b.Property<TimeSpan>("MissingHours")
                         .HasColumnType("interval");
 

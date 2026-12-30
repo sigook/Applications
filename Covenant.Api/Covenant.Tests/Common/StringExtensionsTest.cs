@@ -33,4 +33,21 @@ public class StringExtensionsTest
     [InlineData(null, true)]
     public void MatchesSearch(string term, bool expected) =>
         Assert.Equal(expected, term.MatchesSearch("Forklift Operator", "1234", "Montreal, QC", null));
+
+    [Theory]
+    [InlineData("general labour", true)]
+    [InlineData("genral labor", true)]
+    [InlineData("genearl", true)]
+    [InlineData("labor, general", true)]
+    [InlineData("rockvile", true)]
+    [InlineData("Rockville, VA", true)]
+    [InlineData("2506", true)]
+    [InlineData("2507", false)]
+    [InlineData("ro", false)]
+    [InlineData("welder", false)]
+    [InlineData("general welder", false)]
+    [InlineData(" , ", true)]
+    [InlineData(null, true)]
+    public void MatchesApproximately(string term, bool expected) =>
+        Assert.Equal(expected, term.MatchesApproximately("General Labor Night", "2506", "ROCKVILLE VIRGINIA", "VA", null));
 }

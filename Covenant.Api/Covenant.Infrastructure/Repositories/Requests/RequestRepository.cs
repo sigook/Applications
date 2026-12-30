@@ -235,6 +235,8 @@ public class RequestRepository(CovenantContext context, IOptions<FilesConfigurat
                 Requirements = r.Requirements,
                 Responsibilities = r.Responsibilities,
                 Location = r.JobLocation.City.Value + " " + r.JobLocation.City.Province.Value,
+                Province = r.JobLocation.City.Province.Value,
+                ProvinceCode = r.JobLocation.City.Province.Code,
                 Salary = r.WorkerSalary.HasValue ? r.WorkerSalary.Value.ToString("C") : r.JobPositionRate.WorkerRate.ToString("C"),
                 Title = r.JobTitle,
                 Type = r.EmploymentType.ToDisplayName(),

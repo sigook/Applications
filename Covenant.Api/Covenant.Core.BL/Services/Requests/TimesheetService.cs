@@ -29,7 +29,6 @@ public class TimesheetService(
     IWorkerRequestRepository workerRequestRepository,
     ITimesheetRepository timeSheetRepository,
     IRequestRepository requestRepository,
-    ICatalogRepository catalogRepository,
     ICurrentUserService currentUserService,
     IMediator mediator,
     TelemetryClient telemetryClient,
@@ -51,7 +50,7 @@ public class TimesheetService(
         if (entity.TimeSheets.Any(a => a.Date == clockInDate.Date))
             return Result.Fail<RegisterTimeSheetResultModel>("Worker already clock in");
 
-        var result = TimeSheet.WorkerClockIn(entity.Id, clockInDate, await catalogRepository.IsHoliday(clockInDate, entity.Request.JobLocation.City.Province.Country.Code));
+        var result = TimeSheet.WorkerClockIn(entity.Id, clockInDate);
         if (!result) return Result.Fail<RegisterTimeSheetResultModel>(result.Errors);
         await timeSheetRepository.Create(result.Value);
         await timeSheetRepository.SaveChangesAsync();
@@ -74,9 +73,8 @@ public class TimesheetService(
             if (!limitDateToAddTimeSheet.HasValue) return Result.Fail<Guid>(notBookedError);
             if (now > limitDateToAddTimeSheet) return Result.Fail<Guid>(notBookedError);
         }
-        var isHoliday = await catalogRepository.IsHoliday(timeSheetModel.TimeIn, workerRequest.Request.JobLocation.City.Province.Country.Code);
         var totalHours = timeSheetModel.Hours;
-        var rTimeSheet = TimeSheet.CreateTimeSheet(workerRequest.Id, timeSheetModel.TimeIn, totalHours, isHoliday, createdBy, now);
+        var rTimeSheet = TimeSheet.CreateTimeSheet(workerRequest.Id, timeSheetModel.TimeIn, totalHours, createdBy, now);
         if (!rTimeSheet)
         {
             return Result.Fail<Guid>(rTimeSheet.Errors);
@@ -290,8 +288,7 @@ public class TimesheetService(
 
     private async Task<Result<RegisterTimeSheetResultModel>> ClockIn(DateTimeOffset now, WorkerRequestInfoModel info)
     {
-        var isHoliday = await catalogRepository.IsHoliday(now.DateTime, info.CountryCode);
-        var rClockIn = TimeSheet.WorkerClockIn(info.WorkerRequestId, now.DateTime, isHoliday);
+        var rClockIn = TimeSheet.WorkerClockIn(info.WorkerRequestId, now.DateTime);
         if (!rClockIn) return Result.Fail<RegisterTimeSheetResultModel>(rClockIn.Errors);
         await timeSheetRepository.Create(rClockIn.Value);
         await timeSheetRepository.SaveChangesAsync();

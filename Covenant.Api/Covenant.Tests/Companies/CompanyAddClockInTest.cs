@@ -50,13 +50,11 @@ public class CompanyAddClockInTest
         workerRequestRepository.Setup(w => w.GetWorkerRequestByWorkerProfileId(_workerRequest.WorkerProfileId, _workerRequest.RequestId)).ReturnsAsync(_workerRequest);
 
         _timeSheetRepository = new Mock<ITimesheetRepository>();
-        var catalogRepository = new Mock<ICatalogRepository>();
         _sut = new TimesheetService(
             timeProvider,
             workerRequestRepository.Object,
             _timeSheetRepository.Object,
             Mock.Of<IRequestRepository>(),
-            catalogRepository.Object,
             Mock.Of<ICurrentUserService>(),
             Mock.Of<IMediator>(),
             new TelemetryClient(new TelemetryConfiguration()),

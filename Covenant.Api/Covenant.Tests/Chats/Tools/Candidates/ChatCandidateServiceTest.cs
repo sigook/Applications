@@ -1,5 +1,6 @@
 using Covenant.Api.Validators.Chats;
 using Covenant.Api.Validators.Website;
+using Covenant.Common.Configuration;
 using Covenant.Common.Functionals;
 using Covenant.Common.Models.Chats;
 using Covenant.Common.Models.Locations;
@@ -7,6 +8,7 @@ using Covenant.Common.Models.Website;
 using Covenant.Common.Repositories;
 using Covenant.Common.Repositories.Requests;
 using Covenant.Core.BL.Interfaces.Candidates;
+using Microsoft.Extensions.Options;
 using Moq;
 using Xunit;
 using Covenant.Core.BL.Services.Chats.Tools.Candidates;
@@ -36,7 +38,8 @@ public class ChatCandidateServiceTest
             _catalogRepository.Object,
             _applicationService.Object,
             new ChatCandidateModelValidator(),
-            new CandidateViewModelValidator());
+            new CandidateViewModelValidator(),
+            Options.Create(new ChatConfiguration { MaxSearchJobs = 3 }));
     }
 
     private static JobViewModel Job(string number, string title, string location, Guid? requestId = null) =>
@@ -56,27 +59,53 @@ public class ChatCandidateServiceTest
         JobNumber = jobNumber
     };
 
-    [Theory]
-    [InlineData("forklift", "toronto, on", new[] { "101" })]
-    [InlineData(null, "Mississauga", new[] { "102" })]
-    [InlineData("labour", null, new[] { "102" })]
-    [InlineData(null, null, new[] { "101", "102" })]
-    [InlineData("welder", "Toronto", new string[0])]
-    public async Task SearchOpenJobs_FiltersByTitleAndCity(string jobTitle, string city, string[] expected)
-    {
-        var jobs = await _sut.SearchOpenJobs(jobTitle, city);
+    private static JobViewModel ProvinceJob(string number, string title, string province, string code, int day = 1) =>
+        new() { NumberId = number, Title = title, Province = province, ProvinceCode = code, CreatedAt = new DateTime(2026, 1, day) };
 
-        Assert.Equal(expected, jobs.Select(j => j.NumberId));
+    [Theory]
+    [InlineData("Virginia")]
+    [InlineData("virginia ")]
+    [InlineData("VA")]
+    public async Task SearchOpenJobs_ReturnsEveryJobOfTheProvinceWithTheClosestTitlesFirst(string province)
+    {
+        SetupJobs(
+            ProvinceJob("1", "Warehouse Supervisor", "VIRGINIA", "VA", 3),
+            ProvinceJob("2", "General Labor Night", "VIRGINIA", "VA", 1),
+            ProvinceJob("3", "General Labour Day", "VIRGINIA", "VA", 1),
+            ProvinceJob("4", "General Labour", "WEST VIRGINIA", "WV", 2));
+
+        var result = await _sut.SearchOpenJobs(province, "general labour");
+
+        Assert.Equal(["3", "2", "1"], result.Jobs.Select(j => j.NumberId));
+        Assert.Equal(3, result.Total);
+        Assert.Empty(result.OpenByProvince);
     }
 
     [Fact]
-    public async Task SearchOpenJobs_ReturnsAtMostTheMaximum()
+    public async Task SearchOpenJobs_ReturnsAtMostTheMaximumAndTheTotal()
     {
-        SetupJobs([.. Enumerable.Range(1, 8).Select(i => Job(i.ToString(), "Packer", "Toronto Ontario"))]);
+        SetupJobs([.. Enumerable.Range(1, 8).Select(i => ProvinceJob(i.ToString(), "Packer", "ONTARIO", "ON", i))]);
 
-        var jobs = await _sut.SearchOpenJobs("packer", null);
+        var result = await _sut.SearchOpenJobs("Ontario", null);
 
-        Assert.Equal(ChatCandidateService.MaxJobs, jobs.Count);
+        Assert.Equal(["8", "7", "6"], result.Jobs.Select(j => j.NumberId));
+        Assert.Equal(8, result.Total);
+    }
+
+    [Theory]
+    [InlineData("Texas")]
+    [InlineData(null)]
+    public async Task SearchOpenJobs_WithoutJobsInTheProvince_ReturnsTheCountByProvince(string province)
+    {
+        SetupJobs(
+            ProvinceJob("1", "Packer", "VIRGINIA", "VA"),
+            ProvinceJob("2", "Packer", "ONTARIO", "ON"),
+            ProvinceJob("3", "Packer", "ONTARIO", "ON"));
+
+        var result = await _sut.SearchOpenJobs(province, "packer");
+
+        Assert.Empty(result.Jobs);
+        Assert.Equal([new ChatProvinceJobs("ONTARIO", 2), new ChatProvinceJobs("VIRGINIA", 1)], result.OpenByProvince);
     }
 
     [Fact]

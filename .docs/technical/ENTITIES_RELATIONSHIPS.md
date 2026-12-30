@@ -372,7 +372,7 @@ One worker-day. `WorkerRequestId` FK; one row per `(WorkerRequest, Date)` (guard
   out, 5-min re-clock-out window)
 - Normalized: `TimeIn`/`TimeOut` (same-date normalization — see class doc comment)
 - Agency approval: `TimeInApproved`/`TimeOutApproved`
-- Flags/adjustments: `IsHoliday`, `MissingHours`/`MissingHoursOvertime` +
+- Adjustments: `MissingHours`/`MissingHoursOvertime` +
   `MissingRateWorker`/`MissingRateAgency`, `DeductionsOthers`, `BonusOrOthers`,
   `Reimbursements` (each with a `*Description`), `Comment`
 

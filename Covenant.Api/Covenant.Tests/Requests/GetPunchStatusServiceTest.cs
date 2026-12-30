@@ -49,7 +49,6 @@ public class GetPunchStatusServiceTest
             _workerRequestRepository.Object,
             _timeSheetRepository.Object,
             Mock.Of<IRequestRepository>(),
-            Mock.Of<ICatalogRepository>(),
             currentUserService.Object,
             Mock.Of<IMediator>(),
             new TelemetryClient(new TelemetryConfiguration { DisableTelemetry = true }),

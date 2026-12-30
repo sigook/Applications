@@ -42,6 +42,20 @@ the visitor thanks it or says goodbye it answers with one short closing line.
   one out; if they do not, the lead goes by email instead of creating a request.
 - **Open positions and pay** come only from the job search tool, which lists the same open requests
   as the public job board. The assistant states no other facts about prices, markups or timelines.
+- **A job seeker is always saved as a Candidate, never as a Worker**, even when they ask to register as
+  a worker. The assistant says that this does not create an app account, avoids the word "candidate",
+  and gives the link to `https://www.sigook.com/register-worker` to whoever wants an account. When the
+  email already belongs to a Worker or Candidate, that record is applied to the chosen position; without
+  a position nothing is saved and Teams gets an error notice. The phone is optional but asked for twice,
+  because a Candidate without one cannot be converted to a Worker.
+- **Job search**: the tool filters by province or state only, and the model picks the positions that
+  fit by meaning, so typos, synonyms and other languages do not hide a position. The job title only
+  orders the results (closest titles first, then newest). When the place has none, the tool returns
+  the number of open positions per province or state.
+- **Public job board search** (`GET api/website/jobs`, `JobSearchService`): title and location
+  tolerate small typos (one edit in words of 5 to 8 letters, two in longer ones, none in shorter
+  words or numbers), and the location also accepts the province or state code (`Miami, FL`). Exact
+  title matches come first.
 - **Sensitive data** (SIN/SSN, date of birth, bank details, immigration documents) is never asked
   for; the widget tells the visitor not to share it.
 - **Resume**: stored as a blob in the `files` container. A PDF is read automatically so the
@@ -59,6 +73,7 @@ the visitor thanks it or says goodbye it answers with one short closing line.
 | Resume uploads | 5 per client IP per 10 minutes | `chat-resume` rate limit |
 | Messages per conversation | 30 (`ChatConfiguration:MaxUserMessages`) | `ChatService` |
 | Message length | 2000 characters (`ChatConfiguration:MaxMessageLength`) | `ChatService` |
+| Positions per job search | 40 (`ChatConfiguration:MaxSearchJobs`) | `ChatCandidateService` |
 | Kill switch | `ChatConfiguration:Enabled` (API) and the widget flag of each site | see below |
 
 The conversation id lives only in the browser's memory: reloading the page starts a new conversation.

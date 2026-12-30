@@ -134,6 +134,7 @@ public static class ApiServicesConfiguration
             services.AddScoped<IRequestDetailsService, RequestDetailsService>();
             services.AddScoped<ISalesService, SalesService>();
             services.AddScoped<IRunnerService, RunnerService>();
+            services.AddScoped<IJobSearchService, JobSearchService>();
             services.AddScoped<IRequestApplicantService, RequestApplicantService>();
             services.AddScoped<IRequestInvitationService, RequestInvitationService>();
             services.AddScoped<IRequestApplicantNotificationService, RequestApplicantNotificationService>();

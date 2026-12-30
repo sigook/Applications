@@ -5,12 +5,11 @@ using Covenant.Common.Interfaces;
 using Covenant.Common.Models.Notifications;
 using Covenant.Common.Models.Website;
 using Covenant.Common.Models;
-using Covenant.Common.Repositories.Requests;
 using Covenant.Common.Utils.Extensions;
 using Covenant.Core.BL.Interfaces.Candidates;
+using Covenant.Core.BL.Interfaces.Requests;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace Covenant.Api.Controllers.Shared;
 
@@ -19,8 +18,7 @@ namespace Covenant.Api.Controllers.Shared;
 public class WebsiteController(
     IRazorViewToStringRenderer razorViewToStringRenderer,
     IEmailService emailService,
-    IRequestRepository requestRepository,
-    IMemoryCache memoryCache,
+    IJobSearchService jobSearchService,
     ICandidateApplicationService candidateApplicationService,
     IUploadedFilesService uploadedFilesService) : ControllerBase
 {
@@ -54,22 +52,7 @@ public class WebsiteController(
     [ProducesResponseType(typeof(IEnumerable<JobViewModel>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetJobs([FromQuery] JobSearchModel model)
     {
-        var value = Enumerable.Empty<JobViewModel>();
-        if (memoryCache.TryGetValue(HttpContext.Request.QueryString.Value, out value))
-        {
-            goto FilterJobs;
-        }
-        value = await requestRepository.GetAvailableRequest(model.Countries);
-        memoryCache.Set(HttpContext.Request.QueryString.Value, value, TimeSpan.FromSeconds(120));
-    FilterJobs:
-        if (!string.IsNullOrEmpty(model.JobId))
-        {
-            value = value.Where(r => r.NumberId == model.JobId);
-        }
-        value = value
-            .Where(r => model.JobTitle.MatchesSearch(r.Title, r.NumberId))
-            .Where(r => model.Location.MatchesSearch(r.Location));
-        return Ok(value);
+        return Ok(await jobSearchService.Search(model));
     }
 
     /// <summary>Receives a candidate application with an optional resume file from the public website.</summary>

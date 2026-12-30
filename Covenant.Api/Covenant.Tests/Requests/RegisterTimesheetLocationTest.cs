@@ -42,7 +42,6 @@ public class RegisterTimesheetLocationTest
             _workerRequestRepository.Object,
             Mock.Of<ITimesheetRepository>(),
             Mock.Of<IRequestRepository>(),
-            Mock.Of<ICatalogRepository>(),
             currentUserService.Object,
             Mock.Of<IMediator>(),
             new TelemetryClient(new TelemetryConfiguration { DisableTelemetry = true }),

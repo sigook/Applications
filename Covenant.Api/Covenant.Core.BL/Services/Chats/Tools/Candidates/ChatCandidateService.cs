@@ -1,3 +1,4 @@
+using Covenant.Common.Configuration;
 using Covenant.Common.Functionals;
 using Covenant.Common.Models.Chats;
 using Covenant.Common.Models.Website;
@@ -6,6 +7,7 @@ using Covenant.Common.Repositories.Requests;
 using Covenant.Common.Utils.Extensions;
 using Covenant.Core.BL.Interfaces.Candidates;
 using FluentValidation;
+using Microsoft.Extensions.Options;
 using Covenant.Core.BL.Interfaces.Chats.Tools.Candidates;
 
 namespace Covenant.Core.BL.Services.Chats.Tools.Candidates;
@@ -15,9 +17,9 @@ public class ChatCandidateService(
     ICatalogRepository catalogRepository,
     ICandidateApplicationService candidateApplicationService,
     IValidator<ChatCandidateModel> chatCandidateValidator,
-    IValidator<CandidateViewModel> candidateValidator) : IChatCandidateService
+    IValidator<CandidateViewModel> candidateValidator,
+    IOptions<ChatConfiguration> chatOptions) : IChatCandidateService
 {
-    public const int MaxJobs = 5;
     public const int MaxSkills = 10;
     public const int MaxSkillLength = 20;
     public const string CityNotFound = "The city was not recognized. Ask the visitor for the nearest larger city.";
@@ -26,14 +28,31 @@ public class ChatCandidateService(
 
     private static readonly string[] Countries = ["CA", "USA"];
 
-    public async Task<IReadOnlyList<JobViewModel>> SearchOpenJobs(string jobTitle, string city)
+    public async Task<ChatJobSearchResult> SearchOpenJobs(string province, string jobTitle)
     {
-        var jobs = await requestRepository.GetAvailableRequest(Countries);
-        return jobs
-            .Where(j => jobTitle.MatchesSearch(j.Title, j.NumberId))
-            .Where(j => CityName(city).MatchesSearch(j.Location))
-            .Take(MaxJobs)
+        var openJobs = (await requestRepository.GetAvailableRequest(Countries)).ToList();
+        var provinceKey = province.ToComparisonKey();
+        var provinceJobs = openJobs
+            .Where(j => j.Province.ToComparisonKey() == provinceKey || j.ProvinceCode.ToComparisonKey() == provinceKey)
             .ToList();
+        if (provinceJobs.Count == 0)
+        {
+            var openByProvince = openJobs
+                .GroupBy(j => j.Province)
+                .Select(g => new ChatProvinceJobs(g.Key, g.Count()))
+                .OrderByDescending(p => p.Count)
+                .ThenBy(p => p.Province)
+                .ToList();
+            return new ChatJobSearchResult([], 0, openByProvince);
+        }
+
+        var jobs = provinceJobs
+            .OrderByDescending(j => jobTitle.MatchesSearch(j.Title, j.NumberId))
+            .ThenByDescending(j => jobTitle.MatchesApproximately(j.Title, j.NumberId))
+            .ThenByDescending(j => j.CreatedAt)
+            .Take(chatOptions.Value.MaxSearchJobs)
+            .ToList();
+        return new ChatJobSearchResult(jobs, provinceJobs.Count, []);
     }
 
     public async Task<Result> Submit(ChatCandidateModel model, string resumeFileName)

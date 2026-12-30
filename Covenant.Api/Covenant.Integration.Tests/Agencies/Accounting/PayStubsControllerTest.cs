@@ -70,7 +70,6 @@ public class PayStubsControllerTest(SeededWebApplicationFactory<PayStubsControll
     {
         PaidWorker worker = _data.ForLateHoliday;
         CovenantContext context = Context;
-        Assert.False(await context.TimeSheets.AnyAsync(t => worker.TimeSheetIds.Contains(t.Id) && t.IsHoliday));
         context.Holidays.Add(new Holiday(Data.LateHoliday, _data.CountryCode));
         await context.SaveChangesAsync();
 

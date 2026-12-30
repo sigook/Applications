@@ -57,6 +57,14 @@ public class TimeSheetHistoryControllerTest(CustomWebApplicationFactory<TimeShee
         Assert.Equal(16, list.Items[1].AccumulatedRegularHours);
     }
 
+    [Fact]
+    public async Task GetMarksHolidaysFromTheCatalog()
+    {
+        var list = await _client.GetFromJsonAsync<PaginatedList<TimeSheetHistoryModel>>(RequestUri());
+        TimeSheetHistoryModel holiday = Assert.Single(list.Items, i => i.IsHoliday);
+        DateAssert.Equal(Data.TimeSheets[1].Date, holiday.Date);
+    }
+
     public class Startup
     {
         public void ConfigureServices(IServiceCollection services)
@@ -117,6 +125,10 @@ public class TimeSheetHistoryControllerTest(CustomWebApplicationFactory<TimeShee
                 TimeSheetTotal.CreateTotal(TimeSheets[0].Id, TimeSpan.FromHours(8), TimeSpan.FromHours(8), TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromHours(8)),
                 TimeSheetTotal.CreateTotal(TimeSheets[1].Id, TimeSpan.FromHours(10), TimeSpan.FromHours(8), TimeSpan.FromHours(2), TimeSpan.Zero, TimeSpan.FromHours(18)),
                 TimeSheetTotal.CreateTotal(TimeSheets[2].Id, TimeSpan.FromHours(4), TimeSpan.FromHours(4), TimeSpan.Zero, TimeSpan.Zero, TimeSpan.FromHours(22)));
+            context.SaveChanges();
+            context.Holidays.AddRange(
+                new Holiday(TimeSheets[1].Date, Request.JobLocation.City.Province.Country.Code),
+                new Holiday(TimeSheets[2].Date, "ZZ"));
             context.SaveChanges();
         }
     }

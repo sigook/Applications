@@ -185,8 +185,6 @@ public class CatalogRepository(CovenantContext context) : BaseRepository<Covenan
     public Task<List<ReasonCancellationRequest>> GetReasonCancellationRequest() =>
         Context.ReasonCancellationRequests.AsNoTracking().ToListAsync();
 
-    public Task<bool> IsHoliday(DateTime date, string countryCode) => Context.Holidays.AnyAsync(c => c.Date.Date == date.Date && c.CountryCode == countryCode);
-
     public virtual Task<List<DateTime>> GetHolidaysInWeek(DateTime firstDateOfTheWeek, string countryCode)
     {
         var endOfWeek = firstDateOfTheWeek.Date.AddDays(7);

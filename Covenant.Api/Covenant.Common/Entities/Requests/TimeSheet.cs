@@ -20,7 +20,6 @@ public class TimeSheet
 
     public Guid Id { get; private set; } = Guid.NewGuid();
     public DateTime Date { get; private set; }
-    public bool IsHoliday { get; private set; }
     public DateTime TimeIn { get; private set; }
     public DateTime? TimeOut { get; private set; }
     public DateTime? TimeInApproved { get; private set; }
@@ -138,15 +137,15 @@ public class TimeSheet
         }
     }
 
-    public static Result<TimeSheet> CreateTimeSheet(WorkerRequest workerRequest, DateTime date, TimeSpan hours, bool isHoliday = false, string createdBy = null, DateTime? now = null)
+    public static Result<TimeSheet> CreateTimeSheet(WorkerRequest workerRequest, DateTime date, TimeSpan hours, string createdBy = null, DateTime? now = null)
     {
         ArgumentNullException.ThrowIfNull(workerRequest);
-        Result<TimeSheet> result = CreateTimeSheet(workerRequest.Id, date, hours, isHoliday, createdBy, now);
+        Result<TimeSheet> result = CreateTimeSheet(workerRequest.Id, date, hours, createdBy, now);
         if (result) result.Value.WorkerRequest = workerRequest;
         return result;
     }
 
-    public static Result<TimeSheet> CreateTimeSheet(Guid workerRequestId, DateTime date, TimeSpan hours, bool isHoliday = false, string createdBy = null, DateTime? now = null)
+    public static Result<TimeSheet> CreateTimeSheet(Guid workerRequestId, DateTime date, TimeSpan hours, string createdBy = null, DateTime? now = null)
     {
         if (hours.TotalHours >= 24) return Result.Fail<TimeSheet>("The maximum number of hours is 23:59");
         date = date.Date;
@@ -162,14 +161,13 @@ public class TimeSheet
             Date = date,
             TimeIn = timeIn,
             TimeOut = timeOut,
-            IsHoliday = isHoliday,
             TimeInApproved = timeIn,
             TimeOutApproved = timeOut,
             Comment = string.IsNullOrEmpty(createdBy) ? DefaultComment : $"Created and approved by {createdBy}"
         });
     }
 
-    public static Result<TimeSheet> WorkerClockIn(Guid workerRequestId, DateTime clockIn, bool isHoliday = false, DateTime? clockInRounded = null)
+    public static Result<TimeSheet> WorkerClockIn(Guid workerRequestId, DateTime clockIn, DateTime? clockInRounded = null)
     {
         return Result.Ok(new TimeSheet
         {
@@ -177,8 +175,7 @@ public class TimeSheet
             Date = clockIn.Date,
             TimeIn = clockIn.Date,
             ClockIn = clockIn,
-            ClockInRounded = clockInRounded,
-            IsHoliday = isHoliday
+            ClockInRounded = clockInRounded
         });
     }
 }

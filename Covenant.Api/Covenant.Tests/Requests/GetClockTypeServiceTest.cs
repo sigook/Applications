@@ -42,7 +42,6 @@ public class GetClockTypeServiceTest
             _workerRequestRepository.Object,
             _timeSheetRepository.Object,
             Mock.Of<IRequestRepository>(),
-            Mock.Of<ICatalogRepository>(),
             _currentUserService.Object,
             Mock.Of<IMediator>(),
             new TelemetryClient(new TelemetryConfiguration { DisableTelemetry = true }),

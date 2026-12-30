@@ -74,8 +74,7 @@ public class WorkerRequestRepository(CovenantContext context) : BaseRepository<C
                         Shift = wr.Request.Shift,
                         StartWorking = wr.StartWorking,
                         Latitude = wr.Request.JobLocation.Latitude,
-                        Longitude = wr.Request.JobLocation.Longitude,
-                        CountryCode = wr.Request.JobLocation.City.Province.Country.Code
+                        Longitude = wr.Request.JobLocation.Longitude
                     };
         return await query.FirstOrDefaultAsync();
     }

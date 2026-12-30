@@ -220,7 +220,7 @@ public class WorkerTimeSheetsControllerTest(CustomWebApplicationFactory<WorkerTi
             .With(t => t.UpdateMissing(TimeSpan.Zero, TimeSpan.Zero, FakeMissingRateWorker, FakeMissingRateAgency))
             .With(t => t.AddReimbursements(FakeReimbursements, "Parking"));
         public static readonly TimeSheet TimeSheetForDelete = TimeSheet.CreateTimeSheet(FakeWorkerRequest, FakeNow.AddDays(2), TimeSpan.FromHours(8), now: FakeNow).Value;
-        public static readonly TimeSheet TimeSheetReportedByWorker = TimeSheet.WorkerClockIn(FakeWorkerRequest.Id, FakeNow.AddDays(3), false, FakeNow.AddDays(3)).Value;
+        public static readonly TimeSheet TimeSheetReportedByWorker = TimeSheet.WorkerClockIn(FakeWorkerRequest.Id, FakeNow.AddDays(3), FakeNow.AddDays(3)).Value;
 
         public static readonly TimeSheet[] TimeSheets = [FakeTimeSheet, TimeSheetReportedByWorker];
 

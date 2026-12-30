@@ -40,7 +40,6 @@ public class RegisterTimesheetPunchTest
             _workerRequestRepository.Object,
             _timeSheetRepository.Object,
             Mock.Of<IRequestRepository>(),
-            Mock.Of<ICatalogRepository>(),
             currentUserService.Object,
             Mock.Of<IMediator>(),
             new TelemetryClient(new TelemetryConfiguration { DisableTelemetry = true }),
@@ -170,7 +169,6 @@ public class RegisterTimesheetPunchTest
                 WorkerRequestId = _workerRequestId,
                 Latitude = TorontoLatitude,
                 Longitude = TorontoLongitude,
-                CountryCode = "CA"
             });
 
     private void SetLatestTimesheet(TimeSheet timeSheet) =>

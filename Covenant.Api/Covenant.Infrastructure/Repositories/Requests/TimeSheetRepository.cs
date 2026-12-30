@@ -121,7 +121,7 @@ public class TimesheetRepository(CovenantContext context, Rates rates, TimeLimit
                 BusinessName = ts.WorkerRequest.Request.CompanyProfile.FullName,
                 JobTitle = ts.WorkerRequest.Request.JobTitle,
                 Date = ts.Date,
-                IsHoliday = ts.IsHoliday,
+                IsHoliday = Context.Holidays.Any(h => h.Date.Date == ts.Date.Date && h.CountryCode == ts.WorkerRequest.Request.JobLocation.City.Province.Country.Code),
                 RegularHours = ts.TimeSheetTotal == null ? 0 : ts.TimeSheetTotal.RegularHours.TotalHours,
                 HolidayHours = ts.TimeSheetTotal == null ? 0 : ts.TimeSheetTotal.HolidayHours.TotalHours,
                 OvertimeHours = ts.TimeSheetTotal == null ? 0 : ts.TimeSheetTotal.OvertimeHours.TotalHours,

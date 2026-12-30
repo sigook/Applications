@@ -20,7 +20,6 @@ public class TimeSheetTest
         Assert.Equal(date.Date, result.Value.TimeIn);
         Assert.Equal(date.Date.AddHours(hours.TotalHours), result.Value.TimeOut);
         Assert.Equal(hours.TotalHours, result.Value.TotalHours);
-        Assert.False(result.Value.IsHoliday);
         Assert.Equal(date.Date, result.Value.TimeInApproved);
         Assert.Equal(date.Date.AddHours(hours.TotalHours), result.Value.TimeOutApproved);
         Assert.Equal(TimeSheet.DefaultComment, result.Value.Comment);
@@ -66,11 +65,9 @@ public class TimeSheetTest
         var workerRequestId = Guid.NewGuid();
         var clockIn = new DateTime(2019, 01, 01, 08, 05, 00);
         var clockInRounded = new DateTime(2019, 01, 01, 08, 00, 00);
-        const bool isHoliday = true;
-        Result<TimeSheet> result = TimeSheet.WorkerClockIn(workerRequestId, clockIn, isHoliday, clockInRounded);
+        Result<TimeSheet> result = TimeSheet.WorkerClockIn(workerRequestId, clockIn, clockInRounded);
         Assert.True(result);
         Assert.Equal(workerRequestId, result.Value.WorkerRequestId);
-        Assert.Equal(isHoliday, result.Value.IsHoliday);
         Assert.Equal(clockIn, result.Value.ClockIn);
         Assert.Equal(clockInRounded, result.Value.ClockInRounded);
         Assert.Equal(clockInRounded.Date, result.Value.TimeIn);
